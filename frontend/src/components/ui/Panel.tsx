@@ -1,0 +1,36 @@
+import React from 'react';
+
+export interface PanelProps {
+  title?: string;
+  headerActions?: React.ReactNode;
+  children: React.ReactNode;
+  footerActions?: React.ReactNode;
+  className?: string;
+}
+
+export const Panel: React.FC<PanelProps> = ({
+  title,
+  headerActions,
+  children,
+  footerActions,
+  className = '',
+}) => {
+  return (
+    <div className={`bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] shadow-sm overflow-hidden flex flex-col ${className}`}>
+      {title && (
+        <div className="bg-[#DDE8F6] px-5 py-3 border-b border-[#C5D3E6] flex items-center justify-between">
+          <h2 className="text-[13px] font-semibold text-[#1F4687] uppercase tracking-[0.06em]">
+            {title}
+          </h2>
+          {headerActions && <div>{headerActions}</div>}
+        </div>
+      )}
+      <div className="p-5 flex-1">{children}</div>
+      {footerActions && (
+        <div className="bg-[#F1F5FB] px-5 py-3 border-t border-[#C5D3E6] flex items-center justify-end">
+          {footerActions}
+        </div>
+      )}
+    </div>
+  );
+};
