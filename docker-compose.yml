@@ -29,6 +29,10 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-clinica_db}
+      SECRET_KEY: ${SECRET_KEY:-desenvolvimento_chave_secreta_clinica_2026_super_segura_jwt}
+      FIRST_SUPERUSER_NAME: ${FIRST_SUPERUSER_NAME:-Administrador do Sistema}
+      FIRST_SUPERUSER_EMAIL: ${FIRST_SUPERUSER_EMAIL:-admin@clinica.local}
+      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:-Admin@123456}
     ports:
       - "8000:8000"
     depends_on:

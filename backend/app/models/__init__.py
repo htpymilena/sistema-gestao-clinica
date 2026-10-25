@@ -1,3 +1,21 @@
 from app.models.base import BaseEntity
+from app.models.usuario import Usuario
+from app.models.paciente import Paciente
+from app.models.endereco import Endereco
+from app.models.responsavel import Responsavel
+from app.models.anamnese import Anamnese
+from app.models.sessao import Sessao
+from app.models.anotacao_sessao import AnotacaoSessao
+from app.models.parecer_conclusivo import ParecerConclusivo
 
-__all__ = ["BaseEntity"]
+__all__ = [
+    "BaseEntity",
+    "Usuario",
+    "Paciente",
+    "Endereco",
+    "Responsavel",
+    "Anamnese",
+    "Sessao",
+    "AnotacaoSessao",
+    "ParecerConclusivo",
+]

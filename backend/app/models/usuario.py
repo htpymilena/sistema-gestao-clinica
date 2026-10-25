@@ -1,0 +1,14 @@
+from sqlalchemy import Column, String
+from sqlalchemy.orm import relationship
+from app.models.base import BaseEntity
+
+
+class Usuario(BaseEntity):
+    __tablename__ = "usuarios"
+
+    nome = Column(String(255), nullable=False)
+    email = Column(String(255), unique=True, index=True, nullable=False)
+    senha = Column(String(255), nullable=False)
+    role = Column(String(50), nullable=False)  # Secretária, Doutora, Administração
+
+    sessoes = relationship("Sessao", back_populates="usuario")

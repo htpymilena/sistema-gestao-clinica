@@ -9,7 +9,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.core.config import settings
 from app.core.database import Base
-from app.models import BaseEntity
+from app.models import (
+    BaseEntity,
+    Usuario,
+    Paciente,
+    Endereco,
+    Responsavel,
+    Anamnese,
+    Sessao,
+    AnotacaoSessao,
+    ParecerConclusivo
+)
 
 config = context.config
 
