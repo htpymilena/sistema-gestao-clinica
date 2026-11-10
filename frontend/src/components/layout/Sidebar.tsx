@@ -42,7 +42,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     } else {
       // Administração
       items.push(
-        { id: 'usuarios', label: 'Usuários', icon: Users }
+        { id: 'usuarios', label: 'Usuários', icon: Users },
+        { id: 'pacientes', label: 'Pacientes', icon: UserSquare2 },
+        { id: 'agenda', label: 'Agenda', icon: Calendar }
       );
     }
     return items;

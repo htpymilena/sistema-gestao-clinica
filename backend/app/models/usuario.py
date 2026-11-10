@@ -12,3 +12,8 @@ class Usuario(BaseEntity):
     role = Column(String(50), nullable=False)  # Secretária, Doutora, Administração
 
     sessoes = relationship("Sessao", back_populates="usuario")
+    bloqueios = relationship(
+        "BloqueioAgenda",
+        foreign_keys="[BloqueioAgenda.usuario_id]",
+        back_populates="usuario"
+    )

@@ -9,6 +9,29 @@ from app.schemas.user import (
     LoginResponse,
     PerfilUsuario
 )
+from app.schemas.sessao import (
+    SessaoCreate,
+    SessaoStatusUpdate,
+    SessaoOperacionalResponse,
+    SessaoClinicaResponse,
+    StatusSessao
+)
+from app.schemas.bloqueio import (
+    BloqueioCreate,
+    BloqueioResponse
+)
+from app.schemas.paciente import (
+    EnderecoCreate,
+    EnderecoUpdate,
+    EnderecoResponse,
+    ResponsavelCreate,
+    ResponsavelUpdate,
+    ResponsavelResponse,
+    PacienteCreate,
+    PacienteUpdate,
+    PacienteListItemResponse,
+    PacienteDetailResponse,
+)
 
 __all__ = [
     "Token",
@@ -21,5 +44,22 @@ __all__ = [
     "PasswordReset",
     "UserResponse",
     "LoginResponse",
-    "PerfilUsuario"
+    "PerfilUsuario",
+    "SessaoCreate",
+    "SessaoStatusUpdate",
+    "SessaoOperacionalResponse",
+    "SessaoClinicaResponse",
+    "StatusSessao",
+    "BloqueioCreate",
+    "BloqueioResponse",
+    "EnderecoCreate",
+    "EnderecoUpdate",
+    "EnderecoResponse",
+    "ResponsavelCreate",
+    "ResponsavelUpdate",
+    "ResponsavelResponse",
+    "PacienteCreate",
+    "PacienteUpdate",
+    "PacienteListItemResponse",
+    "PacienteDetailResponse",
 ]

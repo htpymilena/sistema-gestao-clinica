@@ -7,6 +7,7 @@ from app.models.anamnese import Anamnese
 from app.models.sessao import Sessao
 from app.models.anotacao_sessao import AnotacaoSessao
 from app.models.parecer_conclusivo import ParecerConclusivo
+from app.models.bloqueio_agenda import BloqueioAgenda
 
 __all__ = [
     "BaseEntity",
@@ -18,4 +19,5 @@ __all__ = [
     "Sessao",
     "AnotacaoSessao",
     "ParecerConclusivo",
+    "BloqueioAgenda",
 ]

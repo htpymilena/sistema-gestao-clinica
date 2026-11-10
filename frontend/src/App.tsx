@@ -1,13 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Login } from './pages/Login';
 import { UserManagement } from './pages/UserManagement';
+import { Agenda } from './pages/Agenda';
+import { PatientsPage } from './pages/pacientes/PatientsPage';
 import { AppLayout } from './components/layout/AppLayout';
 import { Panel } from './components/ui/Panel';
-import { ShieldAlert } from 'lucide-react';
+import { FileText } from 'lucide-react';
 
 const MainContent: React.FC = () => {
   const { user, isAuthenticated, isLoading } = useAuth();
+  const [currentSection, setCurrentSection] = useState<string>('');
+  const [patientForSchedule, setPatientForSchedule] = useState<{ id: string; nome: string } | null>(null);
 
   if (isLoading) {
     return (
@@ -22,36 +26,71 @@ const MainContent: React.FC = () => {
     return <Login />;
   }
 
-  // Se o perfil for Administração, renderiza a tela de gestão de usuários (CRUD)
-  if (user?.role === 'Administração') {
-    return <UserManagement />;
+  // Define a seção padrão com base no perfil do usuário
+  const activeSection = currentSection || (user?.role === 'Administração' ? 'usuarios' : 'agenda');
+
+  // Gestão de Usuários
+  if (activeSection === 'usuarios') {
+    return <UserManagement onNavigate={(sec) => setCurrentSection(sec)} />;
   }
 
-  // Para outros perfis (Secretária ou Doutora)
-  return (
-    <AppLayout
-      breadcrumbs={['Início', user?.role || 'Acesso']}
-      title={`Painel da ${user?.role}`}
-      activeSection={user?.role === 'Secretária' ? 'pacientes' : 'agenda'}
-    >
-      <div className="max-w-3xl mx-auto mt-6">
-        <Panel title="Acesso ao Sistema">
-          <div className="py-8 px-4 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-[#D6E4F7] text-[#1F4687] flex items-center justify-center mx-auto">
-              <ShieldAlert className="w-6 h-6" />
+  // Gestão de Pacientes (ATV-006)
+  if (activeSection === 'pacientes') {
+    return (
+      <PatientsPage
+        onNavigate={(sec) => setCurrentSection(sec)}
+        onSelectPatientForSchedule={(id, nome) => {
+          setPatientForSchedule({ id, nome });
+        }}
+      />
+    );
+  }
+
+  // Agenda de Consultas
+  if (activeSection === 'agenda') {
+    return (
+      <Agenda
+        initialPatientId={patientForSchedule?.id}
+        onClearInitialPatient={() => setPatientForSchedule(null)}
+        onNavigate={(sec) => setCurrentSection(sec)}
+      />
+    );
+  }
+
+  // Seção de Pareceres (Doutora)
+  if (activeSection === 'pareceres') {
+    return (
+      <AppLayout
+        breadcrumbs={['Início', 'Pareceres']}
+        title="Pareceres Conclusivos"
+        activeSection="pareceres"
+        onNavigate={(sec) => setCurrentSection(sec)}
+      >
+        <div className="max-w-3xl mx-auto mt-6">
+          <Panel title="Pareceres Clínicos">
+            <div className="py-8 px-4 text-center space-y-4">
+              <div className="w-12 h-12 rounded-full bg-[#D5EBE3] text-[#1F5E4B] flex items-center justify-center mx-auto">
+                <FileText className="w-6 h-6" />
+              </div>
+              <h2 className="text-[20px] font-semibold text-[#1F5E4B]">
+                Módulo de Parecer Conclusivo e PDF
+              </h2>
+              <p className="text-[15px] text-[#465A78] max-w-lg mx-auto leading-relaxed">
+                A redação e exportação do Parecer Conclusivo em PDF serão implementadas na Atividade 9.
+              </p>
             </div>
-            <h2 className="text-[20px] font-semibold text-[#1F4687]">
-              Bem-vinda, {user?.nome}!
-            </h2>
-            <p className="text-[15px] text-[#465A78] max-w-lg mx-auto leading-relaxed">
-              Você está autenticada com o perfil <strong className="text-[#1B2A41]">{user?.role}</strong>.
-              A gestão de contas de funcionários é restrita à Administração.
-              Os módulos de Pacientes (ATV-006) e Agenda (ATV-007) serão disponibilizados nas etapas seguintes do cronograma.
-            </p>
-          </div>
-        </Panel>
-      </div>
-    </AppLayout>
+          </Panel>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  return (
+    <Agenda
+      initialPatientId={patientForSchedule?.id}
+      onClearInitialPatient={() => setPatientForSchedule(null)}
+      onNavigate={(sec) => setCurrentSection(sec)}
+    />
   );
 };
 

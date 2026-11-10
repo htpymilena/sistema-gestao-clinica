@@ -17,7 +17,7 @@ async def lifespan(app: FastAPI):
         finally:
             db.close()
     except Exception as e:
-        print(f"[AVISO] Não foi possível executar o seed na inicialização (PostgreSQL pode estar inicializando): {e}")
+        print(f"[AVISO] Não foi possível executar inicialização do banco/seed: {e}")
     yield
     # Executado no encerramento
 
@@ -35,6 +35,7 @@ if settings.BACKEND_CORS_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[str(origin) for origin in settings.BACKEND_CORS_ORIGINS],
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

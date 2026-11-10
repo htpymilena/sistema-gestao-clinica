@@ -5,8 +5,7 @@
 *.env.example
 .env.*
 
-# Pastas e documentações de contexto e agentes (ATV-004)
-.agents/
+# Pastas e documentações de contexto
 contexto/
 openspec/
 README.md

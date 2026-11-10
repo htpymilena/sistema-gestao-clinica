@@ -19,7 +19,11 @@ import {
   CheckCircle2 
 } from 'lucide-react';
 
-export const UserManagement: React.FC = () => {
+export interface UserManagementProps {
+  onNavigate?: (section: string) => void;
+}
+
+export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) => {
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -211,6 +215,7 @@ export const UserManagement: React.FC = () => {
       breadcrumbs={['Usuários', 'Lista']}
       title="Contas de Acesso"
       activeSection="usuarios"
+      onNavigate={onNavigate}
       topbarActions={
         <div className="flex items-center space-x-3">
           <Button variant="primary" onClick={handleOpenCreate}>
