@@ -7,6 +7,7 @@ import type { PacienteListItem, PacienteDetail } from '../../api/pacientes';
 export interface PatientsPageProps {
   onNavigate: (section: string) => void;
   onSelectPatientForSchedule?: (pacienteId: string, pacienteNome: string) => void;
+  onOpenProntuario?: (pacienteId: string) => void;
 }
 
 type ViewMode = 'list' | 'create' | 'edit' | 'view';
@@ -14,6 +15,7 @@ type ViewMode = 'list' | 'create' | 'edit' | 'view';
 export const PatientsPage: React.FC<PatientsPageProps> = ({
   onNavigate,
   onSelectPatientForSchedule,
+  onOpenProntuario,
 }) => {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
@@ -85,6 +87,7 @@ export const PatientsPage: React.FC<PatientsPageProps> = ({
           onEditPatient={handleEditPatient}
           onSchedulePatient={handleScheduleFromList}
           onViewPatient={handleViewPatient}
+          onOpenProntuario={onOpenProntuario}
         />
       )}
 

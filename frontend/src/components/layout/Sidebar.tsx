@@ -4,6 +4,7 @@ import {
   Users, 
   Calendar, 
   UserSquare2, 
+  ClipboardList,
   FileText, 
   LogOut, 
   Activity 
@@ -37,6 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items.push(
         { id: 'agenda', label: 'Agenda', icon: Calendar },
         { id: 'pacientes', label: 'Pacientes', icon: UserSquare2 },
+        { id: 'prontuario', label: 'Prontuário', icon: ClipboardList },
         { id: 'pareceres', label: 'Pareceres', icon: FileText }
       );
     } else {

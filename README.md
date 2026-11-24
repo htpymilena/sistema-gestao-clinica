@@ -7,6 +7,7 @@ Este repositório contempla as implementações das seguintes atividades:
 - **ATV-005:** Modelagem relacional no PostgreSQL com UUIDs, criptografia de senhas com bcrypt, autenticação segura via JWT, controle de acesso baseado em papéis (RBAC - Administração, Secretária e Doutora), pré-cadastro (seed) do usuário administrador e telas de Login e CRUD de Usuários.
 - **ATV-006:** Gestão completa de Pacientes, Endereços e Responsáveis Legais com validação estrita de CPF, proteção a duplicidades, exclusão lógica (*soft-delete*) e auditoria.
 - **ATV-007:** Módulo de Agenda Clínica com marcação de sessões (acolhimento e continuidade), gestão de bloqueios de agenda por profissional, prevenção contra conflitos de horários e regras estritas de perfil (acesso exclusivo de Secretária e Doutora, bloqueando o acesso de Administradores a dados clínicos).
+- **ATV-008:** Prontuário Eletrônico Infantil, Anamnese Clínica com 8 critérios estruturados e campo livre de observação, Registro de Evoluções Clínicas por Sessão Realizada (tipos 'Avaliativa' e 'Interventiva'), histórico cronológico decrescente e proteção de sigilo médico/clínico (restrição estrita à Doutora).
 
 ---
 
@@ -174,6 +175,51 @@ Na primeira inicialização do sistema, um usuário administrador padrão é cri
    - Crie uma usuária com perfil **Doutora** (necessária para vincular atendimentos e sessões na agenda).
    - Crie uma usuária com perfil **Secretária** (para gestão de recepção e agendamentos).
 4. Faça logout e entre com a conta da **Secretária** ou **Doutora** para acessar as funcionalidades da **Agenda** e cadastro de **Pacientes**.
+
+---
+
+## 📋 Módulo Clínico: Prontuário, Anamnese e Evoluções (ATV-008)
+
+O Módulo Clínico centraliza a atuação da **Doutora**, permitindo gerenciar o histórico do paciente de ponta a ponta.
+
+### Rotas e Contratos da API (`/api/v1/clinico`):
+
+Todas as rotas clínicas exigem autenticação JWT com perfil **Doutora** (`require_role(["Doutora"])`). Chamadas não autenticadas retornam `401 Unauthorized`; chamadas de Secretária ou Administração retornam `403 Forbidden`.
+
+1. **`GET /api/v1/clinico/prontuario/{paciente_id}`**
+   - Retorna o prontuário completo agregado: identificação da criança, data de nascimento, situação cadastral, anamnese completa (se houver) e lista de sessões com suas respectivas evoluções ordenadas da mais recente para a mais antiga (`data_hora_inicio` decrescente).
+   - Códigos: `200 OK`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+
+2. **`GET /api/v1/clinico/anamnese/{paciente_id}`**
+   - Consulta a anamnese clínica do paciente.
+   - Códigos: `200 OK`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+
+3. **`PUT /api/v1/clinico/anamnese/{paciente_id}`**
+   - Criação ou atualização idempotente da anamnese única do paciente. Preserva a `data_registro` original na reedição e atualiza `data_ultima_atualizacao`.
+   - **Campos aceitos (todos em texto livre):** `escolaridade`, `tipo_parto`, `intercorrencias`, `seletividade_alimentar`, `dificuldade_rotina`, `sensibilidade_etiquetas`, `historico_familiar`, `adesao_regras`, `observacao`.
+   - Códigos: `200 OK`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`.
+
+4. **`POST /api/v1/clinico/prontuario/{paciente_id}/sessoes/{sessao_id}/anotacao`**
+   - Registra uma única evolução clínica em sessão com status `Realizada`.
+   - **Corpo da requisição:**
+     ```json
+     {
+       "tipo": "Avaliativa", // ou "Interventiva"
+       "texto_livre": "Evolução do atendimento clínico..."
+     }
+     ```
+   - Validações: rejeita texto vazio ou espaços (`422`), rejeita sessões não realizadas (`400`), rejeita sessões que não pertencem ao paciente (`404`), impede evolução duplicada na mesma sessão (`409`).
+   - Códigos: `201 Created`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `422 Unprocessable Entity`.
+
+5. **`GET /api/v1/clinico/anotacoes/{sessao_id}`**
+   - Consulta a anotação/evolução clínica vinculada à sessão informada.
+   - Códigos: `200 OK`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+
+### Fluxo de Uso Clínico no Front-end:
+1. A Doutora acessa a **Agenda** ou o cadastro de **Pacientes**.
+2. Ao clicar no botão **"Prontuário"** de um paciente ou sessão realizada, a tela do prontuário é aberta exibindo o cabeçalho com nome e data de nascimento da criança.
+3. Na aba **Anamnese**, é possível preencher ou atualizar os 8 critérios e observações complementares.
+4. Na aba **Sessões e Evoluções**, é exibida a linha do tempo decrescente das sessões. Para qualquer sessão com status `Realizada` sem anotação, a Doutora pode selecionar o tipo (`Avaliativa` ou `Interventiva`) e registrar a evolução clínica.
 
 ---
 

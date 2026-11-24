@@ -44,12 +44,14 @@ export interface AgendaProps {
   initialPatientId?: string;
   onClearInitialPatient?: () => void;
   onNavigate?: (section: string) => void;
+  onOpenProntuario?: (pacienteId: string, sessaoId?: string) => void;
 }
 
 export const Agenda: React.FC<AgendaProps> = ({
   initialPatientId,
   onClearInitialPatient,
   onNavigate,
+  onOpenProntuario,
 }) => {
   const { user } = useAuth();
   const isDoutora = user?.role === 'Doutora';
@@ -1105,7 +1107,11 @@ export const Agenda: React.FC<AgendaProps> = ({
                   variant="primary"
                   className="w-full"
                   onClick={() => {
-                    alert(`Navegação para o Prontuário de ${sessaoDetalhe.paciente_nome} (Módulo de Prontuário - ATV-008).`);
+                    if (onOpenProntuario && sessaoDetalhe.paciente_id) {
+                      onOpenProntuario(sessaoDetalhe.paciente_id, sessaoDetalhe.id);
+                    } else if (onNavigate) {
+                      onNavigate('prontuario');
+                    }
                   }}
                 >
                   <FileText className="w-4 h-4 mr-2" />

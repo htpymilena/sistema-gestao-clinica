@@ -4,6 +4,7 @@ import { Login } from './pages/Login';
 import { UserManagement } from './pages/UserManagement';
 import { Agenda } from './pages/Agenda';
 import { PatientsPage } from './pages/pacientes/PatientsPage';
+import { Prontuario } from './pages/Prontuario';
 import { AppLayout } from './components/layout/AppLayout';
 import { Panel } from './components/ui/Panel';
 import { FileText } from 'lucide-react';
@@ -12,6 +13,7 @@ const MainContent: React.FC = () => {
   const { user, isAuthenticated, isLoading } = useAuth();
   const [currentSection, setCurrentSection] = useState<string>('');
   const [patientForSchedule, setPatientForSchedule] = useState<{ id: string; nome: string } | null>(null);
+  const [patientForProntuario, setPatientForProntuario] = useState<{ id: string; sessionId?: string } | null>(null);
 
   if (isLoading) {
     return (
@@ -35,7 +37,7 @@ const MainContent: React.FC = () => {
       return section === 'agenda' || section === 'pacientes';
     }
     if (user?.role === 'Doutora') {
-      return section === 'agenda' || section === 'pacientes' || section === 'pareceres';
+      return section === 'agenda' || section === 'pacientes' || section === 'prontuario' || section === 'pareceres';
     }
     return false;
   };
@@ -56,6 +58,10 @@ const MainContent: React.FC = () => {
         onSelectPatientForSchedule={(id, nome) => {
           setPatientForSchedule({ id, nome });
         }}
+        onOpenProntuario={(id) => {
+          setPatientForProntuario({ id });
+          setCurrentSection('prontuario');
+        }}
       />
     );
   }
@@ -67,6 +73,26 @@ const MainContent: React.FC = () => {
         initialPatientId={patientForSchedule?.id}
         onClearInitialPatient={() => setPatientForSchedule(null)}
         onNavigate={(sec) => setCurrentSection(sec)}
+        onOpenProntuario={(pacienteId, sessaoId) => {
+          setPatientForProntuario({ id: pacienteId, sessionId: sessaoId });
+          setCurrentSection('prontuario');
+        }}
+      />
+    );
+  }
+
+  // Prontuário Clínico Eletrônico (Doutora - ATV-008)
+  if (activeSection === 'prontuario') {
+    return (
+      <Prontuario
+        initialPatientId={patientForProntuario?.id}
+        initialSessionId={patientForProntuario?.sessionId}
+        onNavigate={(sec) => {
+          if (sec !== 'prontuario') {
+            setPatientForProntuario(null);
+          }
+          setCurrentSection(sec);
+        }}
       />
     );
   }

@@ -1,0 +1,811 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  FileText,
+  User,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  ArrowLeft,
+  Search,
+  PlusCircle,
+  Save,
+  Activity,
+  Sparkles,
+  ClipboardList,
+  History,
+} from 'lucide-react';
+import { AppLayout } from '../components/layout/AppLayout';
+import { Panel } from '../components/ui/Panel';
+import { Badge } from '../components/ui/Badge';
+import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
+import {
+  getProntuario,
+  saveAnamnese,
+  createEvolucaoSessao,
+  type ProntuarioPaciente,
+  type AnamneseData,
+  type SessaoProntuario,
+  type TipoEvolucao,
+} from '../api/clinico';
+import { fetchPacientesList, type PacienteListItem } from '../api/pacientes';
+import { formatDateBR, formatDateTimeBR, calculateAge } from '../utils/masks';
+
+export interface ProntuarioProps {
+  initialPatientId?: string | null;
+  initialSessionId?: string | null;
+  onNavigate?: (section: string) => void;
+}
+
+export const Prontuario: React.FC<ProntuarioProps> = ({
+  initialPatientId = null,
+  initialSessionId = null,
+  onNavigate,
+}) => {
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(initialPatientId);
+  const [activeTab, setActiveTab] = useState<'anamnese' | 'sessoes'>(
+    initialSessionId ? 'sessoes' : 'anamnese'
+  );
+
+  // Estados de dados do prontuário
+  const [prontuario, setProntuario] = useState<ProntuarioPaciente | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Estados da seleção de paciente (quando nenhum paciente está ativo)
+  const [pacientesList, setPacientesList] = useState<PacienteListItem[]>([]);
+  const [buscaPaciente, setBuscaPaciente] = useState<string>('');
+  const [loadingPacientes, setLoadingPacientes] = useState<boolean>(false);
+
+  // Formulário da Anamnese
+  const [anamneseForm, setAnamneseForm] = useState<AnamneseData>({
+    escolaridade: '',
+    tipo_parto: '',
+    intercorrencias: '',
+    seletividade_alimentar: '',
+    dificuldade_rotina: '',
+    sensibilidade_etiquetas: '',
+    historico_familiar: '',
+    adesao_regras: '',
+    observacao: '',
+  });
+  const [isSavingAnamnese, setIsSavingAnamnese] = useState<boolean>(false);
+
+  // Modal / Formulário de Evolução Clínica
+  const [evolucaoModalOpen, setEvolucaoModalOpen] = useState<boolean>(false);
+  const [sessaoAlvo, setSessaoAlvo] = useState<SessaoProntuario | null>(null);
+  const [tipoEvolucao, setTipoEvolucao] = useState<TipoEvolucao>('Avaliativa');
+  const [textoEvolucao, setTextoEvolucao] = useState<string>('');
+  const [isSavingEvolucao, setIsSavingEvolucao] = useState<boolean>(false);
+  const [evolucaoError, setEvolucaoError] = useState<string | null>(null);
+
+  // Carrega lista de pacientes para seletor
+  const carregarListaPacientes = useCallback(async () => {
+    try {
+      setLoadingPacientes(true);
+      const data = await fetchPacientesList('ativos', buscaPaciente);
+      setPacientesList(data);
+    } catch {
+      // Ignora erro suave
+    } finally {
+      setLoadingPacientes(false);
+    }
+  }, [buscaPaciente]);
+
+  useEffect(() => {
+    if (!selectedPatientId) {
+      carregarListaPacientes();
+    }
+  }, [selectedPatientId, carregarListaPacientes]);
+
+  // Carrega os dados do prontuário do paciente selecionado
+  const carregarProntuario = useCallback(async (pacienteId: string) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const data = await getProntuario(pacienteId);
+      setProntuario(data);
+
+      if (data.anamnese) {
+        setAnamneseForm({
+          escolaridade: data.anamnese.escolaridade || '',
+          tipo_parto: data.anamnese.tipo_parto || '',
+          intercorrencias: data.anamnese.intercorrencias || '',
+          seletividade_alimentar: data.anamnese.seletividade_alimentar || '',
+          dificuldade_rotina: data.anamnese.dificuldade_rotina || '',
+          sensibilidade_etiquetas: data.anamnese.sensibilidade_etiquetas || '',
+          historico_familiar: data.anamnese.historico_familiar || '',
+          adesao_regras: data.anamnese.adesao_regras || '',
+          observacao: data.anamnese.observacao || '',
+        });
+      } else {
+        setAnamneseForm({
+          escolaridade: '',
+          tipo_parto: '',
+          intercorrencias: '',
+          seletividade_alimentar: '',
+          dificuldade_rotina: '',
+          sensibilidade_etiquetas: '',
+          historico_familiar: '',
+          adesao_regras: '',
+          observacao: '',
+        });
+      }
+
+      // Se havia uma sessão inicial passada pela agenda, abre o modal ou posiciona
+      if (initialSessionId) {
+        const sessao = data.sessoes.find((s) => s.id === initialSessionId);
+        if (sessao && sessao.status === 'Realizada' && !sessao.evolucao) {
+          setSessaoAlvo(sessao);
+          setEvolucaoModalOpen(true);
+        }
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Falha ao carregar o prontuário do paciente.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [initialSessionId]);
+
+  useEffect(() => {
+    if (selectedPatientId) {
+      carregarProntuario(selectedPatientId);
+    }
+  }, [selectedPatientId, carregarProntuario]);
+
+  // Salvar Anamnese
+  const handleSaveAnamnese = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPatientId) return;
+
+    try {
+      setIsSavingAnamnese(true);
+      setError(null);
+      setSuccessMsg(null);
+      const updated = await saveAnamnese(selectedPatientId, anamneseForm);
+      setSuccessMsg('Anamnese clínica salva com sucesso!');
+      if (prontuario) {
+        setProntuario({
+          ...prontuario,
+          anamnese: updated,
+        });
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Erro ao salvar anamnese.');
+    } finally {
+      setIsSavingAnamnese(false);
+    }
+  };
+
+  // Abrir modal de evolução para uma sessão
+  const handleOpenEvolucaoModal = (sessao: SessaoProntuario) => {
+    setSessaoAlvo(sessao);
+    setTipoEvolucao('Avaliativa');
+    setTextoEvolucao('');
+    setEvolucaoError(null);
+    setEvolucaoModalOpen(true);
+  };
+
+  // Salvar Evolução da Sessão
+  const handleSaveEvolucao = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPatientId || !sessaoAlvo) return;
+
+    if (!textoEvolucao.trim()) {
+      setEvolucaoError('Por favor, informe o texto descritivo da evolução.');
+      return;
+    }
+
+    try {
+      setIsSavingEvolucao(true);
+      setEvolucaoError(null);
+      await createEvolucaoSessao(selectedPatientId, sessaoAlvo.id, {
+        tipo: tipoEvolucao,
+        texto_livre: textoEvolucao.trim(),
+      });
+      setSuccessMsg('Evolução clínica registrada com sucesso!');
+      setEvolucaoModalOpen(false);
+      setSessaoAlvo(null);
+      // Recarrega prontuário para atualizar a lista
+      await carregarProntuario(selectedPatientId);
+    } catch (err: any) {
+      setEvolucaoError(err?.message || 'Erro ao registrar evolução clínica.');
+    } finally {
+      setIsSavingEvolucao(false);
+    }
+  };
+
+  // Render: Seletor de Paciente (quando nenhum está selecionado)
+  if (!selectedPatientId) {
+    return (
+      <AppLayout
+        breadcrumbs={['Início', 'Prontuário']}
+        title="Prontuário Clínico"
+        activeSection="prontuario"
+        onNavigate={onNavigate}
+      >
+        <div className="max-w-4xl mx-auto space-y-6">
+          <Panel title="Seleção de Paciente para Atendimento">
+            <div className="space-y-4">
+              <p className="text-[14px] text-[#465A78]">
+                Selecione o paciente abaixo para acessar o prontuário eletrônico completo, anamnese e histórico de evoluções clínicas.
+              </p>
+
+              {/* Barra de Busca */}
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#8C9BAE] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Buscar paciente por nome..."
+                  value={buscaPaciente}
+                  onChange={(e) => setBuscaPaciente(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#C5D3E6] rounded-lg text-[14px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE]"
+                />
+              </div>
+
+              {/* Lista de Pacientes */}
+              {loadingPacientes ? (
+                <div className="py-12 text-center text-[#465A78]">
+                  <div className="w-8 h-8 border-4 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                  <p className="text-[14px]">Carregando pacientes…</p>
+                </div>
+              ) : pacientesList.length === 0 ? (
+                <div className="py-10 text-center bg-white rounded-lg border border-[#C5D3E6]/60 p-6 space-y-2">
+                  <User className="w-10 h-10 text-[#A9BDD8] mx-auto" />
+                  <p className="text-[15px] font-semibold text-[#1B2A41]">Nenhum paciente encontrado</p>
+                  <p className="text-[13px] text-[#465A78]">Verifique o termo pesquisado ou cadastre um novo paciente.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[420px] overflow-y-auto pr-1">
+                  {pacientesList.map((p) => {
+                    const idade = calculateAge(p.data_nascimento);
+                    return (
+                      <div
+                        key={p.id}
+                        className="bg-white p-4 rounded-lg border border-[#C5D3E6] hover:border-[#2B5FAE] transition-all flex items-center justify-between shadow-sm"
+                      >
+                        <div className="space-y-1">
+                          <h3 className="font-semibold text-[15px] text-[#1F4687]">{p.nome_completo}</h3>
+                          <p className="text-[12px] text-[#465A78]">
+                            Nascimento: {formatDateBR(p.data_nascimento)} {idade ? `(${idade})` : ''} · {p.sexo}
+                          </p>
+                        </div>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => setSelectedPatientId(p.id)}
+                          className="shrink-0"
+                        >
+                          <ClipboardList className="w-4 h-4 mr-1.5" />
+                          Abrir Prontuário
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </Panel>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <AppLayout
+        breadcrumbs={['Início', 'Prontuário']}
+        title="Prontuário Clínico Eletrônico"
+        activeSection="prontuario"
+        onNavigate={onNavigate}
+      >
+        <div className="py-24 text-center text-[#465A78]">
+          <div className="w-10 h-10 border-4 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-[15px] font-medium">Carregando prontuário clínico…</p>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  // Render: Tela Principal do Prontuário
+  return (
+    <AppLayout
+      breadcrumbs={['Início', 'Prontuário', prontuario?.nome || 'Paciente']}
+      title="Prontuário Clínico Eletrônico"
+      activeSection="prontuario"
+      onNavigate={onNavigate}
+    >
+      <div className="space-y-6 max-w-5xl mx-auto">
+        {/* Cabeçalho do Paciente */}
+        <div className="bg-[#1E3A66] text-white p-5 rounded-xl shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 rounded-full bg-[#2B5FAE] flex items-center justify-center text-white font-bold text-[18px] shadow-inner">
+              {prontuario?.nome ? prontuario.nome.slice(0, 2).toUpperCase() : <User className="w-6 h-6" />}
+            </div>
+            <div>
+              <div className="flex items-center space-x-2">
+                <h1 className="text-[20px] font-bold text-white tracking-wide">
+                  {prontuario?.nome || 'Carregando…'}
+                </h1>
+                <Badge variant={prontuario?.status ? 'ativo' : 'inativo'}>
+                  {prontuario?.status ? 'Ativo' : 'Inativo'}
+                </Badge>
+              </div>
+              <p className="text-[13px] text-[#D6E4F7] mt-0.5">
+                Data de Nascimento: <strong>{formatDateBR(prontuario?.data_nascimento)}</strong>
+                {prontuario?.data_nascimento && ` (${calculateAge(prontuario.data_nascimento)})`}
+                {prontuario?.sexo && ` · Sexo: ${prontuario.sexo}`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2 self-start md:self-auto">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setSelectedPatientId(null);
+                setProntuario(null);
+              }}
+              className="bg-[#D6E4F7] text-[#1F4687] hover:bg-white"
+            >
+              <ArrowLeft className="w-4 h-4 mr-1.5" />
+              Trocar Paciente
+            </Button>
+          </div>
+        </div>
+
+        {/* Notificações e Feedback */}
+        {error && (
+          <div className="p-4 bg-[#FBEAE8] border border-[#F5C2BC] rounded-lg text-[#C93B2B] text-[14px] flex items-center space-x-2">
+            <AlertCircle className="w-5 h-5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {successMsg && (
+          <div className="p-4 bg-[#D5EBE3] border border-[#9CCBB9] rounded-lg text-[#1F5E4B] text-[14px] flex items-center space-x-2">
+            <CheckCircle2 className="w-5 h-5 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        {/* Alerta de Sessão Ativa vinda da Agenda */}
+        {initialSessionId && (
+          <div className="p-3.5 bg-[#D6E4F7]/80 border border-[#2B5FAE] rounded-lg flex items-center justify-between text-[#1F4687] text-[13px]">
+            <div className="flex items-center space-x-2">
+              <Activity className="w-4 h-4 text-[#2B5FAE] shrink-0" />
+              <span>
+                Você abriu este prontuário a partir de uma sessão na Agenda. Verifique as abas abaixo para atualizar a Anamnese ou registrar a Evolução Clínica.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Navegação por Abas */}
+        <div className="flex border-b border-[#C5D3E6] space-x-2">
+          <button
+            onClick={() => setActiveTab('anamnese')}
+            className={`px-5 py-3 font-semibold text-[14px] border-b-2 flex items-center space-x-2 transition-all ${
+              activeTab === 'anamnese'
+                ? 'border-[#2B5FAE] text-[#1F4687] bg-[#DDE8F6]/40'
+                : 'border-transparent text-[#465A78] hover:text-[#1F4687]'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>Anamnese Clínica</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('sessoes')}
+            className={`px-5 py-3 font-semibold text-[14px] border-b-2 flex items-center space-x-2 transition-all ${
+              activeTab === 'sessoes'
+                ? 'border-[#2B5FAE] text-[#1F4687] bg-[#DDE8F6]/40'
+                : 'border-transparent text-[#465A78] hover:text-[#1F4687]'
+            }`}
+          >
+            <History className="w-4 h-4" />
+            <span>Sessões & Evoluções ({prontuario?.sessoes?.length || 0})</span>
+          </button>
+        </div>
+
+        {/* Conteúdo: ABA 1 - ANAMNESE */}
+        {activeTab === 'anamnese' && (
+          <Panel
+            title="Registro de Anamnese Clínica (RF07)"
+            headerActions={
+              prontuario?.anamnese?.data_ultima_atualizacao && (
+                <span className="text-[12px] text-[#465A78] font-normal">
+                  Última atualização: {formatDateTimeBR(prontuario.anamnese.data_ultima_atualizacao)}
+                </span>
+              )
+            }
+          >
+            <form onSubmit={handleSaveAnamnese} className="space-y-5">
+              {!prontuario?.anamnese && (
+                <div className="p-3.5 bg-[#F1F5FB] border border-[#C5D3E6] rounded-lg text-[13px] text-[#465A78] flex items-center space-x-2">
+                  <Sparkles className="w-4 h-4 text-[#2B5FAE] shrink-0" />
+                  <span>
+                    Nenhuma anamnese registrada para esta criança. Preencha os campos abaixo e salve para criar o registro clínico inicial.
+                  </span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* 1. Escolaridade */}
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    1. Escolaridade e Instituição
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={anamneseForm.escolaridade || ''}
+                    onChange={(e) => setAnamneseForm({ ...anamneseForm, escolaridade: e.target.value })}
+                    placeholder="Ex: Educação Infantil II, período matutino na Escola Municipal..."
+                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                  />
+                </div>
+
+                {/* 2. Tipo de Parto */}
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    2. Tipo de Parto e Gestação
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={anamneseForm.tipo_parto || ''}
+                    onChange={(e) => setAnamneseForm({ ...anamneseForm, tipo_parto: e.target.value })}
+                    placeholder="Ex: Parto cesárea com 38 semanas, sem necessidade de UTI neonatal..."
+                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                  />
+                </div>
+
+                {/* 3. Intercorrências */}
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    3. Intercorrências Médicas e Perinatais
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={anamneseForm.intercorrencias || ''}
+                    onChange={(e) => setAnamneseForm({ ...anamneseForm, intercorrencias: e.target.value })}
+                    placeholder="Ex: Episódios de otite de repetição aos 2 anos, refluxo..."
+                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                  />
+                </div>
+
+                {/* 4. Seletividade Alimentar */}
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    4. Seletividade Alimentar e Mastigação
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={anamneseForm.seletividade_alimentar || ''}
+                    onChange={(e) => setAnamneseForm({ ...anamneseForm, seletividade_alimentar: e.target.value })}
+                    placeholder="Ex: Rejeição a texturas pastosas, preferência por alimentos crocantes..."
+                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                  />
+                </div>
+
+                {/* 5. Dificuldade com Rotina */}
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    5. Adaptação à Rotina e Transições
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={anamneseForm.dificuldade_rotina || ''}
+                    onChange={(e) => setAnamneseForm({ ...anamneseForm, dificuldade_rotina: e.target.value })}
+                    placeholder="Ex: Desorganização em mudanças repentinas de ambiente, apego a rituais..."
+                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                  />
+                </div>
+
+                {/* 6. Sensibilidade a Etiquetas */}
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    6. Sensibilidade Tátil / Etiquetas / Sons
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={anamneseForm.sensibilidade_etiquetas || ''}
+                    onChange={(e) => setAnamneseForm({ ...anamneseForm, sensibilidade_etiquetas: e.target.value })}
+                    placeholder="Ex: Intolerância a etiquetas de roupas, incômodo com liquidificador..."
+                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                  />
+                </div>
+
+                {/* 7. Histórico Familiar */}
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    7. Histórico Familiar de Fala e Linguagem
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={anamneseForm.historico_familiar || ''}
+                    onChange={(e) => setAnamneseForm({ ...anamneseForm, historico_familiar: e.target.value })}
+                    placeholder="Ex: Tio paterno iniciou fala tardia após 3 anos de idade..."
+                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                  />
+                </div>
+
+                {/* 8. Adesão a Regras */}
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    8. Compreensão e Adesão a Regras
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={anamneseForm.adesao_regras || ''}
+                    onChange={(e) => setAnamneseForm({ ...anamneseForm, adesao_regras: e.target.value })}
+                    placeholder="Ex: Compreende comandos simples, necessita de pistas visuais para atividades..."
+                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Observações Complementares */}
+              <div>
+                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                  Observações Clínicas Adicionais (Texto Livre)
+                </label>
+                <textarea
+                  rows={3}
+                  value={anamneseForm.observacao || ''}
+                  onChange={(e) => setAnamneseForm({ ...anamneseForm, observacao: e.target.value })}
+                  placeholder="Anotações gerais, expectativas dos pais, encaminhamentos ou hipóteses diagnósticas..."
+                  className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-[#C5D3E6]/60">
+                <span className="text-[12px] text-[#465A78]">
+                  {prontuario?.anamnese?.data_registro
+                    ? `Registrada inicialmente em ${formatDateTimeBR(prontuario.anamnese.data_registro)}`
+                    : 'A anamnese será vinculada exclusivamente a este paciente.'}
+                </span>
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  isLoading={isSavingAnamnese}
+                  loadingText="Salvando…"
+                >
+                  <Save className="w-4 h-4 mr-1.5" />
+                  Salvar Anamnese
+                </Button>
+              </div>
+            </form>
+          </Panel>
+        )}
+
+        {/* Conteúdo: ABA 2 - SESSÕES & EVOLUÇÕES */}
+        {activeTab === 'sessoes' && (
+          <div className="space-y-6">
+            <Panel
+              title="Histórico de Sessões e Evoluções Clínicas"
+              headerActions={
+                <span className="text-[12px] text-[#1F4687] font-semibold">
+                  Ordem Cronológica (Mais Recente Primeiro)
+                </span>
+              }
+            >
+              {prontuario?.sessoes.length === 0 ? (
+                <div className="py-12 text-center text-[#465A78] space-y-2">
+                  <Calendar className="w-10 h-10 text-[#A9BDD8] mx-auto" />
+                  <p className="text-[15px] font-semibold text-[#1B2A41]">
+                    Nenhuma sessão agendada para este paciente
+                  </p>
+                  <p className="text-[13px]">
+                    Agende atendimentos na Agenda clínica para registrar evoluções após as consultas.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {prontuario?.sessoes.map((sessao) => {
+                    const hasEvolucao = !!sessao.evolucao;
+                    const isRealizada = sessao.status === 'Realizada';
+
+                    return (
+                      <div
+                        key={sessao.id}
+                        className={`p-4 rounded-lg border transition-all ${
+                          hasEvolucao
+                            ? 'bg-white border-[#C5D3E6] shadow-sm'
+                            : isRealizada
+                            ? 'bg-[#FDF9F2] border-[#E8D7B8]'
+                            : 'bg-[#F7F9FC] border-[#C5D3E6]/60'
+                        }`}
+                      >
+                        {/* Linha Superior: Cabeçalho da Sessão */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#C5D3E6]/50">
+                          <div className="flex items-center space-x-3">
+                            <Clock className="w-4 h-4 text-[#1F4687]" />
+                            <span className="font-semibold text-[14px] text-[#1F4687]">
+                              {formatDateTimeBR(sessao.data_hora_inicio)}
+                            </span>
+                            <Badge
+                              variant={
+                                sessao.status === 'Realizada'
+                                  ? 'realizada'
+                                  : sessao.status === 'Agendada'
+                                  ? 'agendada'
+                                  : sessao.status === 'Falta'
+                                  ? 'falta'
+                                  : 'cancelada'
+                              }
+                            >
+                              {sessao.status}
+                            </Badge>
+                          </div>
+
+                          <div className="text-[12px] text-[#465A78]">
+                            Profissional: <strong>{sessao.doutora_nome || 'Doutora'}</strong>
+                          </div>
+                        </div>
+
+                        {/* Corpo: Evolução ou Ação */}
+                        <div className="pt-3">
+                          {hasEvolucao ? (
+                            <div className="space-y-2">
+                              <div className="flex items-center space-x-2">
+                                {/* Badge de Tipo */}
+                                {sessao.evolucao?.tipo === 'Avaliativa' ? (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#D6E4F7] text-[#1F4687] border border-[#A9BDD8]">
+                                    Avaliativa
+                                  </span>
+                                ) : sessao.evolucao?.tipo === 'Interventiva' ? (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EBDCDC] text-[#7A2E2E] border border-[#CDA5A5]">
+                                    Interventiva
+                                  </span>
+                                ) : (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-700 border border-gray-300">
+                                    Não informado
+                                  </span>
+                                )}
+
+                                <span className="text-[11px] text-[#8C9BAE]">
+                                  Registrado em {formatDateTimeBR(sessao.evolucao?.data_registro)}
+                                </span>
+                              </div>
+
+                              <div className="p-3 bg-[#F7F9FC] border border-[#C5D3E6]/60 rounded-md text-[13px] text-[#1B2A41] whitespace-pre-wrap leading-relaxed">
+                                {sessao.evolucao?.texto_livre}
+                              </div>
+                            </div>
+                          ) : isRealizada ? (
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center space-x-2 text-[13px] text-[#975A16]">
+                                <AlertCircle className="w-4 h-4 shrink-0" />
+                                <span>Sessão realizada sem evolução clínica registrada.</span>
+                              </div>
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={() => handleOpenEvolucaoModal(sessao)}
+                              >
+                                <PlusCircle className="w-3.5 h-3.5 mr-1" />
+                                Registrar Evolução
+                              </Button>
+                            </div>
+                          ) : (
+                            <p className="text-[12px] text-[#8C9BAE] italic">
+                              Sessão com status '{sessao.status}'. Evoluções clínicas só podem ser registradas após a realização da sessão.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Panel>
+          </div>
+        )}
+
+        {/* Modal: Registrar Evolução Clínica */}
+        <Modal
+          isOpen={evolucaoModalOpen}
+          onClose={() => {
+            if (!isSavingEvolucao) {
+              setEvolucaoModalOpen(false);
+              setSessaoAlvo(null);
+            }
+          }}
+          title="Registrar Evolução Clínica da Sessão"
+        >
+          <form onSubmit={handleSaveEvolucao} className="space-y-4">
+            {sessaoAlvo && (
+              <div className="p-3 bg-[#D6E4F7]/60 border border-[#A9BDD8] rounded-md text-[13px] text-[#1F4687] space-y-1">
+                <div>
+                  Sessão: <strong>{formatDateTimeBR(sessaoAlvo.data_hora_inicio)}</strong>
+                </div>
+                <div>
+                  Paciente: <strong>{prontuario?.nome}</strong>
+                </div>
+              </div>
+            )}
+
+            {evolucaoError && (
+              <div className="p-3 bg-[#FBEAE8] border border-[#F5C2BC] rounded-md text-[#C93B2B] text-[13px]">
+                {evolucaoError}
+              </div>
+            )}
+
+            {/* Seleção do Tipo de Evolução */}
+            <div>
+              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-2">
+                Tipo da Evolução Clínica *
+              </label>
+              <div className="flex items-center space-x-4">
+                <label className="flex items-center space-x-2 text-[14px] text-[#1B2A41] cursor-pointer">
+                  <input
+                    type="radio"
+                    name="tipoEvolucao"
+                    value="Avaliativa"
+                    checked={tipoEvolucao === 'Avaliativa'}
+                    onChange={() => setTipoEvolucao('Avaliativa')}
+                    className="text-[#2B5FAE] focus:ring-[#2B5FAE]"
+                  />
+                  <span className="font-medium">Avaliativa</span>
+                </label>
+
+                <label className="flex items-center space-x-2 text-[14px] text-[#1B2A41] cursor-pointer">
+                  <input
+                    type="radio"
+                    name="tipoEvolucao"
+                    value="Interventiva"
+                    checked={tipoEvolucao === 'Interventiva'}
+                    onChange={() => setTipoEvolucao('Interventiva')}
+                    className="text-[#2B5FAE] focus:ring-[#2B5FAE]"
+                  />
+                  <span className="font-medium">Interventiva</span>
+                </label>
+              </div>
+            </div>
+
+            {/* Texto Livre da Evolução */}
+            <div>
+              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                Descrição da Evolução Clínica *
+              </label>
+              <textarea
+                rows={5}
+                required
+                value={textoEvolucao}
+                onChange={(e) => setTextoEvolucao(e.target.value)}
+                placeholder="Descreva o atendimento, condutas, engajamento, estímulos aplicados e respostas do paciente..."
+                className="w-full p-3 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end space-x-2 pt-3 border-t border-[#C5D3E6]">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSavingEvolucao}
+                onClick={() => setEvolucaoModalOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                isLoading={isSavingEvolucao}
+                loadingText="Salvando…"
+              >
+                <Save className="w-3.5 h-3.5 mr-1" />
+                Salvar Evolução
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      </div>
+    </AppLayout>
+  );
+};

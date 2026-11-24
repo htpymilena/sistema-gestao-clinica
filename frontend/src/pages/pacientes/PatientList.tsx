@@ -11,7 +11,9 @@ import {
   AlertCircle,
   Clock,
   ShieldCheck,
+  ClipboardList,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import type {
   PacienteListItem,
   StatusFilter,
@@ -30,6 +32,7 @@ interface PatientListProps {
   onEditPatient: (id: string) => void;
   onSchedulePatient: (paciente: PacienteListItem) => void;
   onViewPatient: (id: string) => void;
+  onOpenProntuario?: (id: string) => void;
 }
 
 export const PatientList: React.FC<PatientListProps> = ({
@@ -37,7 +40,10 @@ export const PatientList: React.FC<PatientListProps> = ({
   onEditPatient,
   onSchedulePatient,
   onViewPatient,
+  onOpenProntuario,
 }) => {
+  const { user } = useAuth();
+  const isDoutora = user?.role === 'Doutora';
   const [pacientes, setPacientes] = useState<PacienteListItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ativos');
   const [busca, setBusca] = useState<string>('');
@@ -319,6 +325,18 @@ export const PatientList: React.FC<PatientListProps> = ({
                       <td className="py-3.5 px-5 text-right whitespace-nowrap">
                         {p.status ? (
                           <ButtonGroup>
+                            {isDoutora && onOpenProntuario && (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                title="Abrir prontuário clínico"
+                                onClick={() => onOpenProntuario(p.id)}
+                                className="px-2.5 bg-[#1F4687] hover:bg-[#162C4E]"
+                              >
+                                <ClipboardList className="w-3.5 h-3.5 mr-1" />
+                                Prontuário
+                              </Button>
+                            )}
                             <Button
                               variant="outline"
                               size="sm"

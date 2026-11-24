@@ -32,6 +32,15 @@ from app.schemas.paciente import (
     PacienteListItemResponse,
     PacienteDetailResponse,
 )
+from app.schemas.clinico import (
+    TipoEvolucao,
+    AnamneseInput,
+    AnamneseResponse,
+    AnotacaoSessaoCreate,
+    AnotacaoSessaoResponse,
+    SessaoProntuarioResponse,
+    ProntuarioPacienteResponse,
+)
 
 __all__ = [
     "Token",
@@ -62,4 +71,11 @@ __all__ = [
     "PacienteUpdate",
     "PacienteListItemResponse",
     "PacienteDetailResponse",
+    "TipoEvolucao",
+    "AnamneseInput",
+    "AnamneseResponse",
+    "AnotacaoSessaoCreate",
+    "AnotacaoSessaoResponse",
+    "SessaoProntuarioResponse",
+    "ProntuarioPacienteResponse",
 ]
