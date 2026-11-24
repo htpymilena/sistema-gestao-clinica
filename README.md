@@ -98,6 +98,7 @@ Com o Docker Desktop aberto e funcionando:
 3. Acesse os serviços no navegador:
    - 🌐 **Aplicação Web (Front-end):** [http://localhost:3000](http://localhost:3000)
    - 📑 **Documentação da API (Swagger UI):** [http://localhost:8000/api/v1/docs](http://localhost:8000/api/v1/docs)
+   - 🐘 **Gerenciador de Banco de Dados (pgAdmin 4 Web):** [http://localhost:5050](http://localhost:5050)
 
 4. Para parar os contêineres:
    ```bash
@@ -175,6 +176,72 @@ Na primeira inicialização do sistema, um usuário administrador padrão é cri
    - Crie uma usuária com perfil **Doutora** (necessária para vincular atendimentos e sessões na agenda).
    - Crie uma usuária com perfil **Secretária** (para gestão de recepção e agendamentos).
 4. Faça logout e entre com a conta da **Secretária** ou **Doutora** para acessar as funcionalidades da **Agenda** e cadastro de **Pacientes**.
+
+---
+
+## 🐘 Como Acessar o Banco de Dados com pgAdmin (Sem Baixar Nada)
+
+Você não precisa fazer o download nem instalar o instalador desktop do pgAdmin no seu computador. O sistema já disponibiliza o **pgAdmin 4 Web**, que roda diretamente no navegador de forma 100% conteinerizada.
+
+### 1. Acessando a Interface Web
+Ao rodar `docker compose up`, o pgAdmin fica disponível no navegador em:
+👉 **[http://localhost:5050](http://localhost:5050)**
+
+### 2. Login Inicial no pgAdmin
+Na tela de login do pgAdmin, utilize as credenciais padrão de desenvolvimento:
+- **Email Address / Username:** `admin@clinica.com.br`
+- **Password:** `admin123`
+*(Essas credenciais podem ser customizadas no arquivo `.env` via `PGADMIN_DEFAULT_EMAIL` e `PGADMIN_DEFAULT_PASSWORD`).*
+
+---
+
+### 3. Conectando ao Banco de Dados da Clínica
+Ao acessar pela primeira vez, você precisa conectar o pgAdmin à base do PostgreSQL. Siga os passos:
+
+1. No menu lateral esquerdo, clique com o botão direito em **Servers** ➔ **Register** ➔ **Server...** (ou clique no atalho **Add New Server** na página inicial).
+2. Na aba **General**:
+   - **Name:** Digite um nome para a conexão (ex: `Clinica PostgreSQL`).
+3. Na aba **Connection**:
+   - **Host name/address:** 
+     - Digite `db` (se você iniciou o sistema via Docker Compose).
+     - *Caso seu PostgreSQL esteja rodando localmente fora do Docker, use `host.docker.internal`.*
+   - **Port:** `5432`
+   - **Maintenance database:** `clinica_db`
+   - **Username:** `postgres`
+   - **Password:** `postgres` *(ou a senha que você configurou no `.env`)*
+   - Marque a caixa **Save password?** para salvar a senha.
+4. Clique em **Save**.
+
+---
+
+### 4. Consultando as Tabelas e Executando SQL
+1. No menu lateral esquerdo, navegue pela árvore:  
+   `Servers` ➔ `Clinica PostgreSQL` ➔ `Databases` ➔ `clinica_db` ➔ `Schemas` ➔ `public` ➔ `Tables`.
+2. Você terá acesso visual a todas as tabelas:
+   - `usuarios`
+   - `pacientes`
+   - `enderecos`
+   - `responsaveis`
+   - `sessoes`
+   - `bloqueios_agenda`
+   - `anamneses`
+   - `anotacoes_sessao`
+   - `pareceres_conclusivos`
+3. Para visualizar registros de uma tabela, clique com o botão direito sobre ela ➔ **View/Edit Data** ➔ **All Rows**.
+4. Para abrir o console de consultas SQL livres, selecione `clinica_db` e clique no ícone **Query Tool** (ou pressione `Alt + Shift + Q`).
+
+---
+
+### 💡 Alternativa Rápida: Subir apenas o pgAdmin via Docker (Comando Único)
+Se você estiver executando o projeto de forma manual (sem `docker compose up`) e quiser abrir o pgAdmin no navegador sem instalar nada na máquina:
+
+```bash
+docker run -p 5050:80 \
+  -e PGADMIN_DEFAULT_EMAIL=admin@clinica.com.br \
+  -e PGADMIN_DEFAULT_PASSWORD=admin123 \
+  --name pgadmin_dev -d dpage/pgadmin4
+```
+Em seguida, acesse [http://localhost:5050](http://localhost:5050) e conecte usando `host.docker.internal` no campo **Host**.
 
 ---
 
