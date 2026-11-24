@@ -826,17 +826,7 @@ export const Agenda: React.FC<AgendaProps> = ({
 
           {/* Painel: Proteção de Dados Clínicos / Avisos da Clínica */}
           <Panel title="Avisos e Segurança">
-            {!isDoutora ? (
-              <div className="p-3 bg-[#D6E4F7]/60 border border-[#A9BDD8] rounded-lg text-left space-y-2">
-                <div className="flex items-center space-x-2 text-[#1F4687]">
-                  <Lock className="w-4 h-4 flex-shrink-0" />
-                  <span className="text-[12px] font-bold uppercase tracking-wider">Acesso de Recepção</span>
-                </div>
-                <p className="text-[12px] text-[#1B2A41] leading-relaxed">
-                  Você está com perfil de <strong>Secretária</strong>. O sistema permite marcar, cancelar e registrar a presença dos pacientes. Dados clínicos, prontuários e anotações são restritos à Doutora (RF08).
-                </p>
-              </div>
-            ) : (
+            {user?.role === 'Doutora' ? (
               <div className="p-3 bg-[#D5EBE3]/60 border border-[#9CCBB9] rounded-lg text-left space-y-2">
                 <div className="flex items-center space-x-2 text-[#1F5E4B]">
                   <FileText className="w-4 h-4 flex-shrink-0" />
@@ -844,6 +834,16 @@ export const Agenda: React.FC<AgendaProps> = ({
                 </div>
                 <p className="text-[12px] text-[#1F5E4B] leading-relaxed">
                   Como <strong>Doutora</strong>, você pode marcar sessões de continuidade direto na agenda e acessar o prontuário completo de cada criança.
+                </p>
+              </div>
+            ) : (
+              <div className="p-3 bg-[#D6E4F7]/60 border border-[#A9BDD8] rounded-lg text-left space-y-2">
+                <div className="flex items-center space-x-2 text-[#1F4687]">
+                  <Lock className="w-4 h-4 flex-shrink-0" />
+                  <span className="text-[12px] font-bold uppercase tracking-wider">Acesso de Recepção</span>
+                </div>
+                <p className="text-[12px] text-[#1B2A41] leading-relaxed">
+                  Você está com perfil de <strong>Secretária</strong>. O sistema permite marcar, cancelar e registrar a presença dos pacientes. Dados clínicos, prontuários e anotações são restritos à Doutora (RF08).
                 </p>
               </div>
             )}

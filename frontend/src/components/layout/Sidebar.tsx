@@ -40,11 +40,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'pareceres', label: 'Pareceres', icon: FileText }
       );
     } else {
-      // Administração
+      // Administração: apenas gestão de contas de acesso (Usuários)
       items.push(
-        { id: 'usuarios', label: 'Usuários', icon: Users },
-        { id: 'pacientes', label: 'Pacientes', icon: UserSquare2 },
-        { id: 'agenda', label: 'Agenda', icon: Calendar }
+        { id: 'usuarios', label: 'Usuários', icon: Users }
       );
     }
     return items;

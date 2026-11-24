@@ -33,7 +33,7 @@ router = APIRouter()
 def create_paciente(
     paciente_in: PacienteCreate,
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    _: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     """
     Cria um novo paciente em transação atômica juntamente com seu(s) endereço(s)
@@ -104,7 +104,7 @@ def list_pacientes(
     busca: Optional[str] = Query(None, description="Busca textual por nome do paciente"),
     status_filter: Optional[str] = Query("ativos", description="Filtro de situação: 'ativos', 'inativos' ou 'todos'"),
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    _: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     query = db.query(Paciente)
 
@@ -173,7 +173,7 @@ def list_pacientes(
 def get_paciente(
     paciente_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    _: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     paciente = db.query(Paciente).filter(Paciente.id == paciente_id).first()
     if not paciente:
@@ -219,7 +219,7 @@ def update_paciente(
     paciente_id: uuid.UUID,
     paciente_update: PacienteUpdate,
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    _: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     paciente = db.query(Paciente).filter(Paciente.id == paciente_id).first()
     if not paciente:
@@ -296,7 +296,7 @@ def update_paciente(
 def inativar_paciente(
     paciente_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    _: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     paciente = db.query(Paciente).filter(Paciente.id == paciente_id).first()
     if not paciente:
@@ -317,7 +317,7 @@ def inativar_paciente(
 def reativar_paciente(
     paciente_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    _: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     paciente = db.query(Paciente).filter(Paciente.id == paciente_id).first()
     if not paciente:

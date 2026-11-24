@@ -23,7 +23,7 @@ router = APIRouter()
 def create_sessao(
     dados: SessaoCreate,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    current_user: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     """
     Agenda uma nova sessão para o paciente com a profissional informada.
@@ -103,7 +103,7 @@ def update_sessao_status(
     sessao_id: uuid.UUID,
     payload: SessaoStatusUpdate,
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    _: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     """
     Atualiza o status de uma sessão (Agendada, Realizada, Falta, Cancelada).
@@ -136,7 +136,7 @@ def update_sessao_status(
 def get_sessao_details(
     sessao_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    current_user: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     sessao = db.query(Sessao).filter(Sessao.id == sessao_id).first()
     if not sessao:

@@ -185,7 +185,14 @@ def tokens(db_session, doutora_e_paciente):
     )
     token_sec = r_sec.json()["access_token"]
 
-    return {"doutora": token_doc, "secretaria": token_sec, "doutora_user": doutora}
+    # Login Admin
+    r_admin = client.post(
+        f"{settings.API_V1_STR}/auth/login",
+        json={"email": settings.FIRST_SUPERUSER_EMAIL, "senha": settings.FIRST_SUPERUSER_PASSWORD}
+    )
+    token_admin = r_admin.json()["access_token"]
+
+    return {"doutora": token_doc, "secretaria": token_sec, "admin": token_admin, "doutora_user": doutora}
 
 
 def test_api_criar_sessao_e_conflito(tokens, doutora_e_paciente, db_session):
@@ -303,3 +310,11 @@ def test_rf08_bloqueio_dados_clinicos_secretaria(tokens, doutora_e_paciente):
         headers={"Authorization": f"Bearer {token_doc}"}
     )
     assert res_doc.status_code == 200
+
+    # Administração tenta acessar a agenda -> DEVE retornar 403 Forbidden (Admin só tem acesso a Usuários)
+    token_admin = tokens["admin"]
+    res_admin_agenda = client.get(
+        f"{settings.API_V1_STR}/agenda?periodo=dia&data_referencia=2026-11-20",
+        headers={"Authorization": f"Bearer {token_admin}"}
+    )
+    assert res_admin_agenda.status_code == 403

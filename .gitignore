@@ -5,12 +5,12 @@
 !.env.example
 !*.env.example
 
-# Pastas e documentações de contexto
+# Pastas e arquivos internos / contexto
 contexto/
 openspec/
-README.md
-readme.md
+.agents/
 *.md
+!README.md
 
 # Python
 __pycache__/

@@ -26,8 +26,22 @@ const MainContent: React.FC = () => {
     return <Login />;
   }
 
-  // Define a seção padrão com base no perfil do usuário
-  const activeSection = currentSection || (user?.role === 'Administração' ? 'usuarios' : 'agenda');
+  // Validação estrita de rotas por perfil (RBAC)
+  const isSectionAllowed = (section: string): boolean => {
+    if (user?.role === 'Administração') {
+      return section === 'usuarios';
+    }
+    if (user?.role === 'Secretária') {
+      return section === 'agenda' || section === 'pacientes';
+    }
+    if (user?.role === 'Doutora') {
+      return section === 'agenda' || section === 'pacientes' || section === 'pareceres';
+    }
+    return false;
+  };
+
+  const defaultSection = user?.role === 'Administração' ? 'usuarios' : 'agenda';
+  const activeSection = isSectionAllowed(currentSection) ? currentSection : defaultSection;
 
   // Gestão de Usuários
   if (activeSection === 'usuarios') {

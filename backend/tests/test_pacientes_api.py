@@ -45,14 +45,31 @@ def auth_tokens():
             db.commit()
             db.refresh(doutora)
 
+        # Garante Admin
+        admin = db.query(Usuario).filter(Usuario.email == "admin_test@clinica.com.br").first()
+        if not admin:
+            admin = Usuario(
+                nome="Admin Teste",
+                email="admin_test@clinica.com.br",
+                senha=get_password_hash("Admin@123"),
+                role="Administração",
+                status=True
+            )
+            db.add(admin)
+            db.commit()
+            db.refresh(admin)
+
         token_sec = create_access_token(subject=str(secretaria.id), role=secretaria.role, nome=secretaria.nome)
         token_doc = create_access_token(subject=str(doutora.id), role=doutora.role, nome=doutora.nome)
+        token_admin = create_access_token(subject=str(admin.id), role=admin.role, nome=admin.nome)
 
         return {
             "sec_token": token_sec,
             "doc_token": token_doc,
+            "admin_token": token_admin,
             "secretaria": secretaria,
-            "doutora": doutora
+            "doutora": doutora,
+            "admin": admin
         }
     finally:
         db.close()
@@ -237,6 +254,7 @@ def test_soft_delete_and_reactivate_paciente(auth_tokens):
 def test_rbac_security_and_clinical_access_protection(auth_tokens):
     sec_headers = {"Authorization": f"Bearer {auth_tokens['sec_token']}"}
     doc_headers = {"Authorization": f"Bearer {auth_tokens['doc_token']}"}
+    admin_headers = {"Authorization": f"Bearer {auth_tokens['admin_token']}"}
 
     dummy_paciente_id = uuid.uuid4()
 
@@ -250,3 +268,11 @@ def test_rbac_security_and_clinical_access_protection(auth_tokens):
     # Doutora acessa prontuário -> 200 OK
     doc_prontuario = client.get(f"{settings.API_V1_STR}/clinico/prontuario/{dummy_paciente_id}", headers=doc_headers)
     assert doc_prontuario.status_code == 200
+
+    # Administração tenta acessar pacientes -> 403 Forbidden (Admin só acessa Usuários)
+    admin_pacientes = client.get(f"{settings.API_V1_STR}/pacientes", headers=admin_headers)
+    assert admin_pacientes.status_code == 403
+
+    # Administração tenta acessar dados clínicos -> 403 Forbidden
+    admin_clinico = client.get(f"{settings.API_V1_STR}/clinico/prontuario/{dummy_paciente_id}", headers=admin_headers)
+    assert admin_clinico.status_code == 403

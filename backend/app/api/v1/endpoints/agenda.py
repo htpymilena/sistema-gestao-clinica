@@ -28,7 +28,7 @@ def get_agenda(
     data_fim: datetime = Query(..., description="Data/hora final do período (ISO-8601)"),
     usuario_id: Optional[uuid.UUID] = Query(None, description="Filtro opcional para uma doutora específica"),
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    current_user: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     """
     Retorna a lista de sessões e bloqueios agendados no intervalo temporal informado.
@@ -119,7 +119,7 @@ def get_agenda(
 @router.get("/doutoras", response_model=List[UserResponse], summary="Lista todas as profissionais com perfil Doutora ativas")
 def list_doutoras(
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    _: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     """
     Retorna a lista de usuárias com perfil Doutora para preenchimento de seletores de agenda.

@@ -17,7 +17,7 @@ router = APIRouter()
 def create_bloqueio(
     dados: BloqueioCreate,
     db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    current_user: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     """
     Cria um bloqueio de intervalo de tempo (início e término) na agenda da profissional.
@@ -78,7 +78,7 @@ def create_bloqueio(
 def delete_bloqueio(
     bloqueio_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: Usuario = Depends(require_role(["Secretária", "Doutora", "Administração"]))
+    _: Usuario = Depends(require_role(["Secretária", "Doutora"]))
 ):
     bloqueio = db.query(BloqueioAgenda).filter(BloqueioAgenda.id == bloqueio_id).first()
     if not bloqueio:
