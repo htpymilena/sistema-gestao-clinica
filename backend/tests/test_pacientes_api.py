@@ -258,6 +258,34 @@ def test_rbac_security_and_clinical_access_protection(auth_tokens):
 
     dummy_paciente_id = uuid.uuid4()
 
+    # Cria um paciente real via secretária para teste de prontuário pela Doutora
+    res_pac = client.post(
+        f"{settings.API_V1_STR}/pacientes",
+        json={
+            "nome_completo": "Paciente RBAC Teste",
+            "data_nascimento": "2018-05-10",
+            "sexo": "Masculino",
+            "endereco": {
+                "cep": "01310-100",
+                "logradouro": "Avenida Paulista",
+                "numero": "1000",
+                "bairro": "Bela Vista",
+                "cidade": "São Paulo",
+                "estado": "SP"
+            },
+            "responsaveis": [
+                {
+                    "nome_completo": "Mãe RBAC Teste",
+                    "cpf": "123.456.789-09",
+                    "contato": "11999990000",
+                    "parentesco": "Mãe"
+                }
+            ]
+        },
+        headers=sec_headers
+    )
+    real_paciente_id = res_pac.json()["id"] if res_pac.status_code == 201 else dummy_paciente_id
+
     # Secretária acessa dados clínicos -> 403 Forbidden (RF08, RNF02)
     sec_prontuario = client.get(f"{settings.API_V1_STR}/clinico/prontuario/{dummy_paciente_id}", headers=sec_headers)
     assert sec_prontuario.status_code == 403
@@ -266,7 +294,7 @@ def test_rbac_security_and_clinical_access_protection(auth_tokens):
     assert sec_anamnese.status_code == 403
 
     # Doutora acessa prontuário -> 200 OK
-    doc_prontuario = client.get(f"{settings.API_V1_STR}/clinico/prontuario/{dummy_paciente_id}", headers=doc_headers)
+    doc_prontuario = client.get(f"{settings.API_V1_STR}/clinico/prontuario/{real_paciente_id}", headers=doc_headers)
     assert doc_prontuario.status_code == 200
 
     # Administração tenta acessar pacientes -> 403 Forbidden (Admin só acessa Usuários)

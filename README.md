@@ -8,6 +8,7 @@ Este repositório contempla as implementações das seguintes atividades:
 - **ATV-006:** Gestão completa de Pacientes, Endereços e Responsáveis Legais com validação estrita de CPF, proteção a duplicidades, exclusão lógica (*soft-delete*) e auditoria.
 - **ATV-007:** Módulo de Agenda Clínica com marcação de sessões (acolhimento e continuidade), gestão de bloqueios de agenda por profissional, prevenção contra conflitos de horários e regras estritas de perfil (acesso exclusivo de Secretária e Doutora, bloqueando o acesso de Administradores a dados clínicos).
 - **ATV-008:** Prontuário Eletrônico Infantil, Anamnese Clínica com 8 critérios estruturados e campo livre de observação, Registro de Evoluções Clínicas por Sessão Realizada (tipos 'Avaliativa' e 'Interventiva'), histórico cronológico decrescente e proteção de sigilo médico/clínico (restrição estrita à Doutora).
+- **ATV-009:** Módulo Clínico de Pareceres Conclusivos com estruturação em 6 partes, salvamento como rascunho, emissão definitiva com conferência, controle estrito de sigilo (exclusivo Doutora) e geração de laudos em PDF via ReportLab.
 
 ---
 
@@ -100,7 +101,12 @@ Com o Docker Desktop aberto e funcionando:
    - 📑 **Documentação da API (Swagger UI):** [http://localhost:8000/api/v1/docs](http://localhost:8000/api/v1/docs)
    - 🐘 **Gerenciador de Banco de Dados (pgAdmin 4 Web):** [http://localhost:5050](http://localhost:5050)
 
-4. Para parar os contêineres:
+4. *(Opcional)* Preenchimento com dados de demonstração (pacientes, histórico de sessões, anamnese e laudos):
+   ```bash
+   docker compose exec backend python populate_clean_seed.py
+   ```
+
+5. Para parar os contêineres:
    ```bash
    docker compose down
    ```
@@ -287,6 +293,83 @@ Todas as rotas clínicas exigem autenticação JWT com perfil **Doutora** (`requ
 2. Ao clicar no botão **"Prontuário"** de um paciente ou sessão realizada, a tela do prontuário é aberta exibindo o cabeçalho com nome e data de nascimento da criança.
 3. Na aba **Anamnese**, é possível preencher ou atualizar os 8 critérios e observações complementares.
 4. Na aba **Sessões e Evoluções**, é exibida a linha do tempo decrescente das sessões. Para qualquer sessão com status `Realizada` sem anotação, a Doutora pode selecionar o tipo (`Avaliativa` ou `Interventiva`) e registrar a evolução clínica.
+
+---
+
+## 📑 Módulo Clínico: Pareceres Conclusivos e Laudos em PDF (ATV-009)
+
+O módulo de Parecer Conclusivo permite à **Doutora** redigir, preservar e emitir pareceres clínicos por paciente, separados do histórico de sessões, com exportação padronizada em PDF.
+
+### Estados do Parecer:
+- **`Rascunho`**: Em elaboração. Permite edição de qualquer seção. Não permite download de PDF oficial.
+- **`Emitido`**: Conclusivo e imutável. Captura a fotografia dos dados cadastrais do paciente, responsáveis, idade na data de emissão, seções clínicas e identificação profissional. Habilita o download seguro de PDF. Qualquer retificação requer a criação de um novo parecer.
+
+### Rotas e Contratos da API (`/api/v1/clinico`):
+
+Todas as rotas exigem autenticação com perfil **Doutora** (`require_role(["Doutora"])`). Secretária ou Administração recebem `403 Forbidden`, e requisições sem autenticação recebem `401 Unauthorized`.
+
+1. **`GET /api/v1/clinico/pacientes/{paciente_id}/pareceres`**
+   - Lista todos os pareceres do paciente em ordem cronológica decrescente.
+   - Códigos: `200 OK`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+
+2. **`POST /api/v1/clinico/pacientes/{paciente_id}/pareceres`**
+   - Cria um novo rascunho de parecer associado ao paciente e à Doutora logada.
+   - **Campos aceitos (todos opcionais no rascunho):** `escola`, `serie`, `finalidade`, `historico_desenvolvimento`, `exame_estado_mental`, `hipotese_diagnostica`, `conduta_recomendacoes`, `cid_classificacao`, `cid_codigo`, `autorizacao_responsavel_id`, `autorizacao_responsavel_nome`, `autorizacao_data`, `autorizacao_forma`.
+   - Códigos: `201 Created`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `422 Unprocessable Entity`.
+
+3. **`GET /api/v1/clinico/pacientes/{paciente_id}/pareceres/{parecer_id}`**
+   - Consulta detalhada do parecer (rascunho, emitido ou legado).
+   - Códigos: `200 OK`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+
+4. **`PUT /api/v1/clinico/pacientes/{paciente_id}/pareceres/{parecer_id}`**
+   - Atualiza um rascunho de parecer. Pareceres com estado `Emitido` são imutáveis e rejeitam edições (`400 Bad Request`).
+   - Códigos: `200 OK`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `422 Unprocessable Entity`.
+
+5. **`POST /api/v1/clinico/pacientes/{paciente_id}/pareceres/{parecer_id}/emitir`**
+   - Emissão transacional imutável do documento.
+   - **Campos obrigatórios:**
+     - `nome_profissional`, `registro_profissional` (ex: CRFa, CRM, etc.), `local_emissao`
+     - Identificação do paciente completa (ao menos um responsável registrado)
+     - `finalidade`, `escola`, `serie`, `historico_desenvolvimento`, `exame_estado_mental`, `hipotese_diagnostica`, `conduta_recomendacoes`
+   - **Fluxo de Autorização do CID:** A inclusão de código CID (`cid_codigo`) exige expressamente: `cid_classificacao` (`CID-10` ou `CID-11`), identificação de um responsável legal cadastrado para o paciente, `autorizacao_data` e `autorizacao_forma`. Sem esses dados, a emissão é rejeitada com código `422`.
+   - Códigos: `200 OK`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `422 Unprocessable Entity`.
+
+6. **`GET /api/v1/clinico/pacientes/{paciente_id}/pareceres/{parecer_id}/pdf`**
+   - Download binário (`application/pdf`) do documento oficial para pareceres emitidos.
+   - Rascunhos rejeitam download (`400 Bad Request`).
+   - Códigos: `200 OK`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`.
+
+### Configuração do Cabeçalho Oficial da Clínica no PDF:
+
+O cabeçalho do PDF reflete os dados institucionais oficiais fornecidos no arquivo `.env`:
+- `CLINICA_NOME`: Nome fantasia ou razão social da clínica.
+- `CLINICA_ENDERECO`: Endereço completo, telefone ou e-mail de contato oficial.
+- `CLINICA_LOGOTIPO`: Caminho absoluto ou relativo para a imagem do logotipo (PNG/JPEG).
+
+> **Atenção:** Caso essas variáveis não sejam configuradas ou fiquem vazias, o gerador de PDF renderiza um **cabeçalho neutro** com apenas o título "PARECER CONCLUSIVO", sem incluir nomes ou marcas fictícias.
+> Da mesma forma, os dados profissionais (nome e conselho/registro) são informados pela Doutora no momento da emissão; campos como CRM e RQE são condicionais e nunca preenchidos automaticamente.
+
+### Fluxo de Uso do Módulo de Pareceres no Front-end:
+
+1. **Acesso e Seleção de Paciente:**
+   - A Doutora acessa o item **"Pareceres"** no menu lateral, podendo selecionar qualquer criança ativa da clínica.
+   - Alternativamente, ao navegar pelo **Prontuário** de um paciente, o botão **"Pareceres"** no cabeçalho direciona imediatamente à lista de documentos daquela criança, preservando o contexto clínico.
+2. **Histórico e Elaboração:**
+   - A tela inicial exibe a lista de pareceres do paciente com badges de status (`Rascunho` ou `Emitido`), data de criação, data de emissão e nome da profissional.
+   - O botão **"+ Novo Parecer"** abre o editor estruturado composto pelas 6 partes clínicas.
+3. **Editor das 6 Partes Clínicas:**
+   - **Parte 1 (Identificação Escolar e Finalidade):** Escola, série/ano e finalidade do documento.
+   - **Parte 2 (História Clínica e do Desenvolvimento):** Texto livre cobrindo queixa, marcos do desenvolvimento e histórico.
+   - **Parte 3 (Exame do Estado Mental Infantil):** Avaliação de interação, linguagem, humor, psicomotricidade e brincar.
+   - **Parte 4 (Hipótese Diagnóstica e CID):** Hipótese clínica livre. O checkbox para incluir código CID exige obrigatoriamente a classificação (`CID-10`/`CID-11`), o código, a seleção do responsável legal cadastrado que autorizou expressamente, data e forma de autorização.
+   - **Parte 5 (Conduta e Recomendações):** Orientações à família, escola e proposta terapêutica.
+   - **Parte 6 (Autenticação Profissional):** Nome da profissional, conselho/registro e local da emissão. Checkbox condicional para preenchimento de CRM e RQE quando aplicável.
+4. **Conferência e Emissão Definitiva:**
+   - O rascunho pode ser salvo a qualquer momento com **"Salvar Rascunho"**.
+   - Ao acionar **"Emitir Parecer..."**, o sistema abre um modal de conferência exibindo o nome completo da criança, nascimento, idade calculada na emissão, responsáveis cadastrados e dados da emissão.
+   - Após a confirmação, o documento transiciona para `Emitido` e torna-se imutável.
+5. **Download Seguro para Impressão e Envio Externo:**
+   - O botão **"Baixar PDF"** realiza o download autenticado via `Blob`, com descarte imediato da URL temporária na memória e cabeçalhos estritos que impedem o cache de conteúdo clínico confidencial.
 
 ---
 

@@ -22,6 +22,7 @@ class Sessao(BaseEntity):
     data_hora_inicio = Column(DateTime, nullable=False)
     data_hora_fim = Column(DateTime, nullable=False)
     status = Column(String(50), default="Agendada", nullable=False)  # Agendada, Realizada, Falta, Cancelada
+    tipo_sessao = Column(String(50), default="Interventiva", nullable=True)  # Avaliativa ou Interventiva
 
     paciente = relationship("Paciente", back_populates="sessoes")
     usuario = relationship("Usuario", back_populates="sessoes")

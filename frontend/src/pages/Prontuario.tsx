@@ -36,12 +36,14 @@ export interface ProntuarioProps {
   initialPatientId?: string | null;
   initialSessionId?: string | null;
   onNavigate?: (section: string) => void;
+  onOpenParecer?: (patientId: string) => void;
 }
 
 export const Prontuario: React.FC<ProntuarioProps> = ({
   initialPatientId = null,
   initialSessionId = null,
   onNavigate,
+  onOpenParecer,
 }) => {
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(initialPatientId);
   const [activeTab, setActiveTab] = useState<'anamnese' | 'sessoes'>(
@@ -342,6 +344,17 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
           </div>
 
           <div className="flex items-center space-x-2 self-start md:self-auto">
+            {onOpenParecer && selectedPatientId && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onOpenParecer(selectedPatientId)}
+                className="bg-[#D6E4F7] text-[#1F4687] hover:bg-white"
+              >
+                <FileText className="w-4 h-4 mr-1.5" />
+                Pareceres
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -725,6 +738,9 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                 </div>
                 <div>
                   Paciente: <strong>{prontuario?.nome}</strong>
+                </div>
+                <div>
+                  Data e Horário do Registro: <strong>Hoje, {formatDateTimeBR(new Date().toISOString())}</strong>
                 </div>
               </div>
             )}

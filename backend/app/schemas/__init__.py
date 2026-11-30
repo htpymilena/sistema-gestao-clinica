@@ -41,6 +41,13 @@ from app.schemas.clinico import (
     SessaoProntuarioResponse,
     ProntuarioPacienteResponse,
 )
+from app.schemas.parecer import (
+    CidClassificacao,
+    ParecerInput,
+    ParecerEmitirInput,
+    ParecerListItemResponse,
+    ParecerDetailResponse,
+)
 
 __all__ = [
     "Token",
@@ -78,4 +85,9 @@ __all__ = [
     "AnotacaoSessaoResponse",
     "SessaoProntuarioResponse",
     "ProntuarioPacienteResponse",
+    "CidClassificacao",
+    "ParecerInput",
+    "ParecerEmitirInput",
+    "ParecerListItemResponse",
+    "ParecerDetailResponse",
 ]

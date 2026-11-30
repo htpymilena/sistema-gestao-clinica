@@ -49,9 +49,34 @@ export function formatDateBR(dateStr?: string | null): string {
 export function formatDateTimeBR(dateTimeStr?: string | null): string {
   if (!dateTimeStr) return 'Nenhuma agendada';
   try {
-    const d = new Date(dateTimeStr);
-    const datePart = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    const timePart = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const str = String(dateTimeStr).trim();
+
+    // Se vier no formato sem fuso (ex: "2026-11-28T12:01:17"), preservamos o horário exato já gravado
+    if (!str.includes('Z') && !/[+-]\d{2}:?\d{2}$/.test(str)) {
+      if (str.includes('T') || str.includes(' ')) {
+        const cleanIso = str.replace(' ', 'T');
+        const [dPart, tPart] = cleanIso.split('T');
+        const [ano, mes, dia] = dPart.split('-');
+        const [hora, min] = (tPart || '00:00').split(':');
+        if (ano && mes && dia && hora && min) {
+          return `${dia.padStart(2, '0')}/${mes.padStart(2, '0')}/${ano} às ${hora.padStart(2, '0')}:${min.padStart(2, '0')}`;
+        }
+      }
+    }
+
+    // Caso possua indicador de fuso (Z ou offset), converte explicitamente para o fuso de Brasília
+    const d = new Date(str);
+    const datePart = d.toLocaleDateString('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const timePart = d.toLocaleTimeString('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
     return `${datePart} às ${timePart}`;
   } catch {
     return dateTimeStr;

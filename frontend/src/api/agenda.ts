@@ -11,6 +11,7 @@ export interface Sessao {
   data_hora_inicio: string;
   data_hora_fim: string;
   status: StatusSessao;
+  tipo_sessao?: 'Avaliativa' | 'Interventiva';
   data_criacao: string;
   tem_anotacao?: boolean;
   anotacao_id?: string;
@@ -39,6 +40,13 @@ export interface SessaoCreateData {
   usuario_id: string;
   data_hora_inicio: string;
   data_hora_fim: string;
+  tipo_sessao?: 'Avaliativa' | 'Interventiva';
+}
+
+export interface SessaoRescheduleData {
+  data_hora_inicio: string;
+  data_hora_fim: string;
+  status?: StatusSessao;
 }
 
 export interface BloqueioCreateData {
@@ -76,9 +84,12 @@ export async function fetchDoutoras(): Promise<Doutora[]> {
   return apiRequest<Doutora[]>('/agenda/doutoras');
 }
 
-export async function fetchPacientes(busca?: string): Promise<PacienteItem[]> {
-  const url = busca ? `/pacientes?busca=${encodeURIComponent(busca)}` : '/pacientes';
-  return apiRequest<PacienteItem[]>(url);
+export async function fetchPacientes(busca?: string, statusFilter: string = 'ativos'): Promise<PacienteItem[]> {
+  const params = new URLSearchParams();
+  if (busca) params.append('busca', busca);
+  if (statusFilter) params.append('status_filter', statusFilter);
+  const qs = params.toString();
+  return apiRequest<PacienteItem[]>(`/pacientes${qs ? `?${qs}` : ''}`);
 }
 
 export async function createSessao(dados: SessaoCreateData): Promise<Sessao> {
@@ -92,6 +103,13 @@ export async function updateSessaoStatus(sessaoId: string, status: StatusSessao)
   return apiRequest<Sessao>(`/sessoes/${sessaoId}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  });
+}
+
+export async function rescheduleSessao(sessaoId: string, dados: SessaoRescheduleData): Promise<Sessao> {
+  return apiRequest<Sessao>(`/sessoes/${sessaoId}/remarcar`, {
+    method: 'PATCH',
+    body: JSON.stringify(dados),
   });
 }
 

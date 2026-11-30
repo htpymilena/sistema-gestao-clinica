@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     FIRST_SUPERUSER_EMAIL: str = "admin@clinica.com.br"
     FIRST_SUPERUSER_PASSWORD: str = "Admin@123456"
 
+    # Configurações Oficiais da Clínica (Opcionais para cabeçalho do Parecer Conclusivo)
+    CLINICA_NOME: Union[str, None] = None
+    CLINICA_ENDERECO: Union[str, None] = None
+    CLINICA_LOGOTIPO: Union[str, None] = None
+
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = [
         "http://localhost:5173",

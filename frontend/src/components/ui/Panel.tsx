@@ -16,9 +16,9 @@ export const Panel: React.FC<PanelProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] shadow-sm overflow-hidden flex flex-col ${className}`}>
+    <div className={`bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] shadow-sm flex flex-col ${className}`}>
       {title && (
-        <div className="bg-[#DDE8F6] px-5 py-3 border-b border-[#C5D3E6] flex items-center justify-between">
+        <div className="bg-[#DDE8F6] px-5 py-3 border-b border-[#C5D3E6] rounded-t-[9px] flex items-center justify-between">
           <h2 className="text-[13px] font-semibold text-[#1F4687] uppercase tracking-[0.06em]">
             {title}
           </h2>
@@ -27,7 +27,7 @@ export const Panel: React.FC<PanelProps> = ({
       )}
       <div className="p-5 flex-1">{children}</div>
       {footerActions && (
-        <div className="bg-[#F1F5FB] px-5 py-3 border-t border-[#C5D3E6] flex items-center justify-end">
+        <div className="bg-[#F1F5FB] px-5 py-3 border-t border-[#C5D3E6] rounded-b-[9px] flex items-center justify-end">
           {footerActions}
         </div>
       )}

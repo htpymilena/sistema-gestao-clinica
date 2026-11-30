@@ -11,6 +11,7 @@ class SessaoBase(BaseModel):
     usuario_id: uuid.UUID
     data_hora_inicio: datetime
     data_hora_fim: datetime
+    tipo_sessao: Optional[str] = Field("Interventiva", description="Tipo da sessão: Avaliativa ou Interventiva")
 
     @model_validator(mode="after")
     def validate_interval(self):
@@ -27,6 +28,18 @@ class SessaoStatusUpdate(BaseModel):
     status: StatusSessao = Field(..., description="Novo status da sessão (Agendada, Realizada, Falta, Cancelada)")
 
 
+class SessaoReschedule(BaseModel):
+    data_hora_inicio: datetime
+    data_hora_fim: datetime
+    status: Optional[StatusSessao] = "Agendada"
+
+    @model_validator(mode="after")
+    def validate_interval(self):
+        if self.data_hora_fim <= self.data_hora_inicio:
+            raise ValueError("A data/hora de término deve ser posterior à data/hora de início.")
+        return self
+
+
 class SessaoOperacionalResponse(BaseModel):
     """Payload operacional retornado para Secretária e exibição geral da agenda."""
     id: uuid.UUID
@@ -38,6 +51,7 @@ class SessaoOperacionalResponse(BaseModel):
     data_hora_fim: datetime
     status: str
     data_criacao: datetime
+    tipo_sessao: Optional[str] = "Interventiva"
 
     model_config = ConfigDict(from_attributes=True)
 

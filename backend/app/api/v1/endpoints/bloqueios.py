@@ -35,12 +35,15 @@ def create_bloqueio(
             detail="O usuário selecionado para o bloqueio de agenda deve possuir o perfil Doutora."
         )
 
-    # Verifica conflito
+    # Verifica conflito (normaliza para naive datetime se houver tzinfo)
+    inicio = dados.data_hora_inicio.replace(tzinfo=None) if dados.data_hora_inicio.tzinfo else dados.data_hora_inicio
+    fim = dados.data_hora_fim.replace(tzinfo=None) if dados.data_hora_fim.tzinfo else dados.data_hora_fim
+
     conflito = verificar_conflito_horario(
         db=db,
         usuario_id=dados.usuario_id,
-        inicio=dados.data_hora_inicio,
-        fim=dados.data_hora_fim
+        inicio=inicio,
+        fim=fim
     )
     if conflito:
         raise HTTPException(
@@ -51,8 +54,8 @@ def create_bloqueio(
     novo_bloqueio = BloqueioAgenda(
         usuario_id=dados.usuario_id,
         criado_por_id=current_user.id,
-        data_hora_inicio=dados.data_hora_inicio,
-        data_hora_fim=dados.data_hora_fim,
+        data_hora_inicio=inicio,
+        data_hora_fim=fim,
         motivo=dados.motivo,
         status=True
     )

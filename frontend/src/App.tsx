@@ -5,15 +5,15 @@ import { UserManagement } from './pages/UserManagement';
 import { Agenda } from './pages/Agenda';
 import { PatientsPage } from './pages/pacientes/PatientsPage';
 import { Prontuario } from './pages/Prontuario';
-import { AppLayout } from './components/layout/AppLayout';
-import { Panel } from './components/ui/Panel';
-import { FileText } from 'lucide-react';
+import { PareceresPage } from './pages/Pareceres';
+import { PainelPrincipal } from './pages/PainelPrincipal';
 
 const MainContent: React.FC = () => {
   const { user, isAuthenticated, isLoading } = useAuth();
   const [currentSection, setCurrentSection] = useState<string>('');
   const [patientForSchedule, setPatientForSchedule] = useState<{ id: string; nome: string } | null>(null);
   const [patientForProntuario, setPatientForProntuario] = useState<{ id: string; sessionId?: string } | null>(null);
+  const [patientForParecer, setPatientForParecer] = useState<{ id: string } | null>(null);
 
   if (isLoading) {
     return (
@@ -34,16 +34,29 @@ const MainContent: React.FC = () => {
       return section === 'usuarios';
     }
     if (user?.role === 'Secretária') {
-      return section === 'agenda' || section === 'pacientes';
+      return section === 'painel' || section === 'agenda' || section === 'pacientes';
     }
     if (user?.role === 'Doutora') {
-      return section === 'agenda' || section === 'pacientes' || section === 'prontuario' || section === 'pareceres';
+      return section === 'painel' || section === 'agenda' || section === 'pacientes' || section === 'prontuario' || section === 'pareceres';
     }
     return false;
   };
 
-  const defaultSection = user?.role === 'Administração' ? 'usuarios' : 'agenda';
+  const defaultSection = user?.role === 'Administração' ? 'usuarios' : 'painel';
   const activeSection = isSectionAllowed(currentSection) ? currentSection : defaultSection;
+
+  // Painel Principal (Tela inicial central de navegação)
+  if (activeSection === 'painel') {
+    return (
+      <PainelPrincipal
+        onNavigate={(sec) => setCurrentSection(sec)}
+        onOpenProntuarioSelection={() => {
+          setPatientForProntuario(null);
+          setCurrentSection('prontuario');
+        }}
+      />
+    );
+  }
 
   // Gestão de Usuários
   if (activeSection === 'usuarios') {
@@ -93,43 +106,36 @@ const MainContent: React.FC = () => {
           }
           setCurrentSection(sec);
         }}
+        onOpenParecer={(pacienteId) => {
+          setPatientForParecer({ id: pacienteId });
+          setCurrentSection('pareceres');
+        }}
       />
     );
   }
 
-  // Seção de Pareceres (Doutora)
+  // Seção de Pareceres (Doutora - ATV-009)
   if (activeSection === 'pareceres') {
     return (
-      <AppLayout
-        breadcrumbs={['Início', 'Pareceres']}
-        title="Pareceres Conclusivos"
-        activeSection="pareceres"
-        onNavigate={(sec) => setCurrentSection(sec)}
-      >
-        <div className="max-w-3xl mx-auto mt-6">
-          <Panel title="Pareceres Clínicos">
-            <div className="py-8 px-4 text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-[#D5EBE3] text-[#1F5E4B] flex items-center justify-center mx-auto">
-                <FileText className="w-6 h-6" />
-              </div>
-              <h2 className="text-[20px] font-semibold text-[#1F5E4B]">
-                Módulo de Parecer Conclusivo e PDF
-              </h2>
-              <p className="text-[15px] text-[#465A78] max-w-lg mx-auto leading-relaxed">
-                A redação e exportação do Parecer Conclusivo em PDF serão implementadas na Atividade 9.
-              </p>
-            </div>
-          </Panel>
-        </div>
-      </AppLayout>
+      <PareceresPage
+        initialPatientId={patientForParecer?.id}
+        onNavigate={(sec) => {
+          if (sec !== 'pareceres') {
+            setPatientForParecer(null);
+          }
+          setCurrentSection(sec);
+        }}
+      />
     );
   }
 
   return (
-    <Agenda
-      initialPatientId={patientForSchedule?.id}
-      onClearInitialPatient={() => setPatientForSchedule(null)}
+    <PainelPrincipal
       onNavigate={(sec) => setCurrentSection(sec)}
+      onOpenProntuarioSelection={() => {
+        setPatientForProntuario(null);
+        setCurrentSection('prontuario');
+      }}
     />
   );
 };

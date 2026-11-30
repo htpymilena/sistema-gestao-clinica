@@ -158,22 +158,24 @@ export const PatientList: React.FC<PatientListProps> = ({
         </Button>
       </div>
 
-      {/* 2. Faixa de Acesso e Sigilo Clínico */}
-      <div className="bg-[#D6E4F7] border border-[#A9BDD8] rounded-[10px] p-3.5 flex items-center justify-between text-[13px] text-[#1F4687] shadow-sm">
-        <div className="flex items-center space-x-2.5">
-          <div className="w-7 h-7 rounded-full bg-[#2B5FAE] text-white flex items-center justify-center shrink-0">
-            <Lock className="w-3.5 h-3.5" />
+      {/* 2. Faixa de Acesso e Sigilo Clínico (Exibida apenas para recepção / secretária) */}
+      {!isDoutora && (
+        <div className="bg-[#D6E4F7] border border-[#A9BDD8] rounded-[10px] p-3.5 flex items-center justify-between text-[13px] text-[#1F4687] shadow-sm">
+          <div className="flex items-center space-x-2.5">
+            <div className="w-7 h-7 rounded-full bg-[#2B5FAE] text-white flex items-center justify-center shrink-0">
+              <Lock className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <span className="font-semibold">Nível de Acesso da Recepção:</span>{' '}
+              Visualização de cadastro e horários operacionais. Anamneses, notas clínicas e laudos são confidenciais e exclusivos da doutora.
+            </div>
           </div>
-          <div>
-            <span className="font-semibold">Nível de Acesso da Recepção:</span>{' '}
-            Visualização de cadastro e horários operacionais. Anamneses, notas clínicas e laudos são confidenciais e exclusivos da doutora (RF08).
+          <div className="flex items-center text-[12px] font-medium text-[#1F4687] bg-white/60 px-2.5 py-1 rounded-md border border-[#A9BDD8]/50">
+            <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#2B5FAE]" />
+            LGPD Ativa
           </div>
         </div>
-        <div className="flex items-center text-[12px] font-medium text-[#1F4687] bg-white/60 px-2.5 py-1 rounded-md border border-[#A9BDD8]/50">
-          <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#2B5FAE]" />
-          LGPD Ativa
-        </div>
-      </div>
+      )}
 
       {/* 3. Tabela de Pacientes */}
       <div className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] overflow-hidden shadow-sm">
@@ -405,11 +407,8 @@ export const PatientList: React.FC<PatientListProps> = ({
           </table>
         </div>
 
-        {/* 4. Rodapé Informativo (Soft Delete e Retenção) */}
-        <div className="bg-[#DDE8F6]/60 px-5 py-3 border-t border-[#C5D3E6] flex flex-wrap items-center justify-between text-[12px] text-[#465A78]">
-          <div>
-            <span className="font-semibold text-[#1F4687]">Preservação de Registros (Soft Delete):</span> Os registros inativados permanecem armazenados de forma segura e podem ser reativados a qualquer momento pela recepção.
-          </div>
+        {/* 4. Rodapé Informativo */}
+        <div className="bg-[#DDE8F6]/60 px-5 py-3 border-t border-[#C5D3E6] flex items-center justify-end text-[12px] text-[#465A78]">
           <div className="font-medium text-[#1F4687]">
             Total exibido: {pacientes.length} {pacientes.length === 1 ? 'paciente' : 'pacientes'}
           </div>

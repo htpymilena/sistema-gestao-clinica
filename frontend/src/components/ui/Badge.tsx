@@ -21,10 +21,10 @@ export const Badge: React.FC<BadgeProps> = ({ variant, children }) => {
     administracao: 'bg-[#F6E6C8] border-[#DDBE82] text-[#7A4F0B]',
     ativo: 'bg-[#D5EBE3] border-[#9CCBB9] text-[#1F5E4B]',
     inativo: 'bg-[#EBDCDC] border-[#CDA5A5] text-[#7A2E2E]',
-    agendada: 'bg-[#D6E4F7] border-[#A9BDD8] text-[#1F4687]',
-    realizada: 'bg-[#D5EBE3] border-[#9CCBB9] text-[#1F5E4B]',
-    falta: 'bg-[#F6E6C8] border-[#DDBE82] text-[#7A4F0B]',
-    cancelada: 'bg-[#EBDCDC] border-[#CDA5A5] text-[#7A2E2E] line-through',
+    agendada: 'bg-[#CBE2FE] border-[#60A5FA] text-[#1E3A8A]',
+    realizada: 'bg-[#BAEED6] border-[#38A169] text-[#14532D]',
+    falta: 'bg-[#FEF08A] border-[#EAB308] text-[#78350F]',
+    cancelada: 'bg-[#FECDD3] border-[#F87171] text-[#7F1D1D] line-through',
   };
 
   return (

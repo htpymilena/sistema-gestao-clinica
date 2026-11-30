@@ -318,3 +318,93 @@ def test_rf08_bloqueio_dados_clinicos_secretaria(tokens, doutora_e_paciente):
         headers={"Authorization": f"Bearer {token_admin}"}
     )
     assert res_admin_agenda.status_code == 403
+
+
+def test_remarcar_sessao_sucesso_e_conflitos(tokens, doutora_e_paciente, db_session):
+    doutora, paciente = doutora_e_paciente
+    token_sec = tokens["secretaria"]
+
+    # Limpeza prévia de sessões da doutora para garantir idempotência do teste
+    db_session.query(Sessao).filter(Sessao.usuario_id == doutora.id).delete()
+    db_session.commit()
+
+    # 1. Cria sessão inicial
+    inicio1 = datetime(2028, 12, 1, 9, 0)
+    fim1 = datetime(2028, 12, 1, 10, 0)
+    payload_create = {
+        "paciente_id": str(paciente.id),
+        "usuario_id": str(doutora.id),
+        "data_hora_inicio": inicio1.isoformat(),
+        "data_hora_fim": fim1.isoformat(),
+        "tipo_sessao": "Avaliativa"
+    }
+    res_c1 = client.post(
+        f"{settings.API_V1_STR}/sessoes",
+        json=payload_create,
+        headers={"Authorization": f"Bearer {token_sec}"}
+    )
+    assert res_c1.status_code == 201
+    s1_id = res_c1.json()["id"]
+    assert res_c1.json()["tipo_sessao"] == "Avaliativa"
+
+    # 2. Cria uma segunda sessão no dia seguinte
+    inicio2 = datetime(2028, 12, 2, 14, 0)
+    fim2 = datetime(2028, 12, 2, 15, 0)
+    res_c2 = client.post(
+        f"{settings.API_V1_STR}/sessoes",
+        json={
+            "paciente_id": str(paciente.id),
+            "usuario_id": str(doutora.id),
+            "data_hora_inicio": inicio2.isoformat(),
+            "data_hora_fim": fim2.isoformat(),
+            "tipo_sessao": "Interventiva"
+        },
+        headers={"Authorization": f"Bearer {token_sec}"}
+    )
+    assert res_c2.status_code == 201
+    s2_id = res_c2.json()["id"]
+
+    # 3. Tenta remarcar s1 para o horário de s2 -> Deve falhar com 409 Conflito
+    res_remarcar_conflito = client.patch(
+        f"{settings.API_V1_STR}/sessoes/{s1_id}/remarcar",
+        json={
+            "data_hora_inicio": inicio2.isoformat(),
+            "data_hora_fim": fim2.isoformat()
+        },
+        headers={"Authorization": f"Bearer {token_sec}"}
+    )
+    assert res_remarcar_conflito.status_code == 409
+    assert "conflito" in res_remarcar_conflito.json()["detail"].lower()
+
+    # 4. Remarca s1 com sucesso para outro horário livre
+    novo_inicio = datetime(2028, 12, 3, 10, 0)
+    novo_fim = datetime(2028, 12, 3, 11, 0)
+    res_remarcar_ok = client.patch(
+        f"{settings.API_V1_STR}/sessoes/{s1_id}/remarcar",
+        json={
+            "data_hora_inicio": novo_inicio.isoformat(),
+            "data_hora_fim": novo_fim.isoformat()
+        },
+        headers={"Authorization": f"Bearer {token_sec}"}
+    )
+    assert res_remarcar_ok.status_code == 200
+    dados_remarcados = res_remarcar_ok.json()
+    assert dados_remarcados["status"] == "Agendada"
+    assert "2028-12-03" in dados_remarcados["data_hora_inicio"]
+
+    # 5. Se a sessão estiver como "Realizada", remarcar deve falhar com 400
+    client.patch(
+        f"{settings.API_V1_STR}/sessoes/{s1_id}/status",
+        json={"status": "Realizada"},
+        headers={"Authorization": f"Bearer {token_sec}"}
+    )
+    res_remarcar_realizada = client.patch(
+        f"{settings.API_V1_STR}/sessoes/{s1_id}/remarcar",
+        json={
+            "data_hora_inicio": datetime(2028, 12, 4, 10, 0).isoformat(),
+            "data_hora_fim": datetime(2028, 12, 4, 11, 0).isoformat()
+        },
+        headers={"Authorization": f"Bearer {token_sec}"}
+    )
+    assert res_remarcar_realizada.status_code == 400
+    assert "realizada" in res_remarcar_realizada.json()["detail"].lower()

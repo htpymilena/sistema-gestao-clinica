@@ -35,7 +35,10 @@ def get_agenda(
     - Se o usuário for Secretária: os dados de sessão não contêm nenhuma informação clínica.
     - Se o usuário for Doutora: apenas dados autorizados são exibidos com suporte a identificação clínica.
     """
-    if data_fim <= data_inicio:
+    inicio = data_inicio.replace(tzinfo=None) if data_inicio.tzinfo else data_inicio
+    fim = data_fim.replace(tzinfo=None) if data_fim.tzinfo else data_fim
+
+    if fim <= inicio:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A data final da consulta deve ser posterior à data inicial."
@@ -43,8 +46,8 @@ def get_agenda(
 
     # Consulta de sessões
     sessao_query = db.query(Sessao).filter(
-        Sessao.data_hora_inicio < data_fim,
-        Sessao.data_hora_fim > data_inicio
+        Sessao.data_hora_inicio < fim,
+        Sessao.data_hora_fim > inicio
     )
     if usuario_id:
         sessao_query = sessao_query.filter(Sessao.usuario_id == usuario_id)
@@ -53,6 +56,7 @@ def get_agenda(
 
     sessoes_out: List[SessaoOperacionalResponse] = []
     for s in sessoes_db:
+        tipo = s.tipo_sessao or (s.anotacao.tipo if s.anotacao and s.anotacao.tipo else "Interventiva")
         # Se for Doutora, pode verificar se há anotação
         if current_user.role == "Doutora":
             sessoes_out.append(
@@ -66,6 +70,7 @@ def get_agenda(
                     data_hora_fim=s.data_hora_fim,
                     status=s.status,
                     data_criacao=s.data_criacao,
+                    tipo_sessao=tipo,
                     tem_anotacao=bool(s.anotacao),
                     anotacao_id=s.anotacao.id if s.anotacao else None
                 )
@@ -82,15 +87,16 @@ def get_agenda(
                     data_hora_inicio=s.data_hora_inicio,
                     data_hora_fim=s.data_hora_fim,
                     status=s.status,
-                    data_criacao=s.data_criacao
+                    data_criacao=s.data_criacao,
+                    tipo_sessao=tipo
                 )
             )
 
     # Consulta de bloqueios
     bloqueio_query = db.query(BloqueioAgenda).filter(
         BloqueioAgenda.status == True,
-        BloqueioAgenda.data_hora_inicio < data_fim,
-        BloqueioAgenda.data_hora_fim > data_inicio
+        BloqueioAgenda.data_hora_inicio < fim,
+        BloqueioAgenda.data_hora_fim > inicio
     )
     if usuario_id:
         bloqueio_query = bloqueio_query.filter(BloqueioAgenda.usuario_id == usuario_id)

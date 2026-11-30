@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   Clock,
-  Lock,
   Users,
   Plus,
   Trash2,
@@ -22,7 +21,38 @@ import {
 } from '../../api/pacientes';
 import { Panel } from '../../components/ui/Panel';
 import { Button, ButtonGroup } from '../../components/ui/Button';
+import { CityCombobox } from '../../components/ui/CityCombobox';
 import { maskCPF, maskCEP, maskPhone } from '../../utils/masks';
+
+export const ESTADOS_BRASIL = [
+  { sigla: 'AC', nome: 'Acre' },
+  { sigla: 'AL', nome: 'Alagoas' },
+  { sigla: 'AP', nome: 'Amapá' },
+  { sigla: 'AM', nome: 'Amazonas' },
+  { sigla: 'BA', nome: 'Bahia' },
+  { sigla: 'CE', nome: 'Ceará' },
+  { sigla: 'DF', nome: 'Distrito Federal' },
+  { sigla: 'ES', nome: 'Espírito Santo' },
+  { sigla: 'GO', nome: 'Goiás' },
+  { sigla: 'MA', nome: 'Maranhão' },
+  { sigla: 'MT', nome: 'Mato Grosso' },
+  { sigla: 'MS', nome: 'Mato Grosso do Sul' },
+  { sigla: 'MG', nome: 'Minas Gerais' },
+  { sigla: 'PA', nome: 'Pará' },
+  { sigla: 'PB', nome: 'Paraíba' },
+  { sigla: 'PR', nome: 'Paraná' },
+  { sigla: 'PE', nome: 'Pernambuco' },
+  { sigla: 'PI', nome: 'Piauí' },
+  { sigla: 'RJ', nome: 'Rio de Janeiro' },
+  { sigla: 'RN', nome: 'Rio Grande do Norte' },
+  { sigla: 'RS', nome: 'Rio Grande do Sul' },
+  { sigla: 'RO', nome: 'Rondônia' },
+  { sigla: 'RR', nome: 'Roraima' },
+  { sigla: 'SC', nome: 'Santa Catarina' },
+  { sigla: 'SP', nome: 'São Paulo' },
+  { sigla: 'SE', nome: 'Sergipe' },
+  { sigla: 'TO', nome: 'Tocantins' },
+];
 
 interface PatientFormProps {
   patientId?: string | null;
@@ -50,8 +80,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   const [logradouro, setLogradouro] = useState<string>('');
   const [numero, setNumero] = useState<string>('');
   const [bairro, setBairro] = useState<string>('');
-  const [cidade, setCidade] = useState<string>('São Paulo');
-  const [estado, setEstado] = useState<string>('SP');
+  const [cidade, setCidade] = useState<string>('');
+  const [estado, setEstado] = useState<string>('');
 
   // Estado dos responsáveis legais (suporta múltiplos, com no mínimo 1)
   const [responsaveis, setResponsaveis] = useState<ResponsavelData[]>([
@@ -176,6 +206,10 @@ export const PatientForm: React.FC<PatientFormProps> = ({
       setFormError('Por favor, informe o logradouro e o número no endereço.');
       return;
     }
+    if (!cidade.trim() || !estado.trim()) {
+      setFormError('Por favor, informe a cidade e o estado no endereço.');
+      return;
+    }
     const respPrincipal = responsaveis[0];
     if (!respPrincipal?.nome_completo?.trim()) {
       setFormError('Por favor, informe o nome do responsável legal.');
@@ -195,8 +229,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         logradouro: logradouro.trim(),
         numero: numero.trim(),
         bairro: bairro.trim() || 'Centro',
-        cidade: cidade.trim() || 'São Paulo',
-        estado: estado.trim() || 'SP',
+        cidade: cidade.trim(),
+        estado: estado.trim(),
       };
 
       const responsaveisPayload: ResponsavelData[] = responsaveis.map((r) => ({
@@ -422,16 +456,19 @@ export const PatientForm: React.FC<PatientFormProps> = ({
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
-                  Cidade <span className="text-[#7A2E2E]">*</span>
-                </label>
-                <input
-                  type="text"
+                <CityCombobox
+                  label="Cidade"
+                  required
                   disabled={readOnly}
-                  placeholder="Ex: São Paulo"
                   value={cidade}
-                  onChange={(e) => setCidade(e.target.value)}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  mode="cidade"
+                  placeholder="Pesquise ou digite a cidade..."
+                  onChange={(novaCidade, item) => {
+                    setCidade(novaCidade);
+                    if (item?.uf && !estado) {
+                      setEstado(item.uf);
+                    }
+                  }}
                 />
               </div>
 
@@ -439,15 +476,19 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                 <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
                   Estado (UF) <span className="text-[#7A2E2E]">*</span>
                 </label>
-                <input
-                  type="text"
+                <select
                   disabled={readOnly}
-                  placeholder="SP"
-                  maxLength={2}
                   value={estado}
-                  onChange={(e) => setEstado(e.target.value.toUpperCase())}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] uppercase disabled:opacity-75 disabled:cursor-not-allowed"
-                />
+                  onChange={(e) => setEstado(e.target.value)}
+                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                >
+                  <option value="">Selecione o estado...</option>
+                  {ESTADOS_BRASIL.map((uf) => (
+                    <option key={uf.sigla} value={uf.sigla}>
+                      {uf.sigla} — {uf.nome}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </Panel>
@@ -610,17 +651,6 @@ export const PatientForm: React.FC<PatientFormProps> = ({
               {!patientId
                 ? 'Após preencher os dados, use "Salvar e agendar primeira sessão" para abrir diretamente a grade de horários da doutora com este paciente selecionado.'
                 : 'Revise os dados de endereço e responsáveis. Ao salvar, as alterações serão refletidas em todos os agendamentos existentes.'}
-            </p>
-          </div>
-
-          {/* Card: Proteção de Dados Clínicos */}
-          <div className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] p-4 text-[#465A78] text-[12px] space-y-2 shadow-sm">
-            <div className="font-semibold text-[#1F4687] flex items-center text-[13px]">
-              <Lock className="w-3.5 h-3.5 mr-1.5 text-[#2B5FAE]" />
-              Privacidade Clínica Garantida
-            </div>
-            <p className="leading-relaxed">
-              Campos de anamnese, observações comportamentais e pareceres conclusivos só são acessíveis na área clínica da doutora (RF08).
             </p>
           </div>
         </div>

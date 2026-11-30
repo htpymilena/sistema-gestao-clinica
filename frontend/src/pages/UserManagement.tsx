@@ -381,23 +381,30 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
         onClose={() => setIsCreateOpen(false)}
         title="Cadastrar Novo Usuário"
       >
-        <form onSubmit={handleCreateSubmit} className="space-y-4">
+        <form onSubmit={handleCreateSubmit} className="space-y-4" autoComplete="off">
           <Input
             label="Nome completo"
             required
             placeholder="ex: Mariana Souza"
             value={createNome}
             onChange={(e) => setCreateNome(e.target.value)}
+            autoComplete="off"
           />
 
-          <Input
-            label="E-mail de acesso"
-            type="email"
-            required
-            placeholder="ex: mariana@clinica.com.br"
-            value={createEmail}
-            onChange={(e) => setCreateEmail(e.target.value)}
-          />
+          <div>
+            <Input
+              label="E-mail de acesso"
+              type="email"
+              required
+              placeholder="ex: nome@gmail.com"
+              value={createEmail}
+              onChange={(e) => setCreateEmail(e.target.value)}
+              autoComplete="off"
+            />
+            <p className="text-[12px] text-[#465A78] mt-1">
+              Exemplo de estrutura de e-mail: nome@gmail.com
+            </p>
+          </div>
 
           <Select
             label="Perfil do usuário"
@@ -413,14 +420,20 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
             <option value="Administração">Administração</option>
           </Select>
 
-          <Input
-            label="Senha provisória inicial"
-            type="password"
-            required
-            placeholder="Mínimo 6 caracteres"
-            value={createSenha}
-            onChange={(e) => setCreateSenha(e.target.value)}
-          />
+          <div>
+            <Input
+              label="Senha provisória inicial"
+              type="password"
+              required
+              placeholder="Mínimo de 6 caracteres"
+              value={createSenha}
+              onChange={(e) => setCreateSenha(e.target.value)}
+              autoComplete="new-password"
+            />
+            <p className="text-[12px] text-[#465A78] mt-1">
+              A senha deve conter no mínimo 6 caracteres.
+            </p>
+          </div>
 
           <div className="pt-4 flex justify-end">
             <ButtonGroup>

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
-import { Activity, AlertCircle, Lock } from 'lucide-react';
+import { Activity, AlertCircle, Lock, ShieldCheck } from 'lucide-react';
 
 export const Login: React.FC = () => {
   const { login } = useAuth();
@@ -10,6 +10,12 @@ export const Login: React.FC = () => {
   const [senha, setSenha] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  const handlePreencherAdmin = () => {
+    setEmail('admin@clinica.com.br');
+    setSenha('Admin@123456');
+    setError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,7 +92,7 @@ export const Login: React.FC = () => {
               autoComplete="current-password"
             />
 
-            <div className="pt-2">
+            <div className="pt-2 space-y-2.5">
               <Button
                 type="submit"
                 variant="primary"
@@ -97,6 +103,15 @@ export const Login: React.FC = () => {
                 <Lock className="w-4 h-4 mr-2" />
                 Entrar no sistema
               </Button>
+
+              <button
+                type="button"
+                onClick={handlePreencherAdmin}
+                className="w-full py-2.5 px-3 text-[13px] font-semibold text-[#1F4687] bg-[#EEF3FA] hover:bg-[#D6E4F7] border border-[#A9BDD8] rounded-[6px] transition-colors flex items-center justify-center space-x-2 shadow-2xs cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4 text-[#2B5FAE]" />
+                <span>Preencher automaticamente com Admin</span>
+              </button>
             </div>
           </form>
 
@@ -105,7 +120,13 @@ export const Login: React.FC = () => {
             <p className="text-[12px] text-[#465A78] leading-relaxed">
               Primeiro acesso? Utilize a conta de administrador pré-configurada:
               <br />
-              <span className="font-semibold text-[#1B2A41]">admin@clinica.com.br</span>
+              <button
+                type="button"
+                onClick={handlePreencherAdmin}
+                className="font-semibold text-[#1F4687] hover:text-[#2B5FAE] hover:underline cursor-pointer mt-0.5 inline-block"
+              >
+                admin@clinica.com.br
+              </button>
             </p>
           </div>
         </div>
