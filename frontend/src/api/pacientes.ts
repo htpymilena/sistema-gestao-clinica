@@ -28,6 +28,8 @@ export interface PacienteListItem {
   nome_completo: string;
   data_nascimento: string;
   sexo: string;
+  cpf?: string | null;
+  cns?: string | null;
   status: boolean;
   data_cadastro: string;
   responsavel_principal?: string | null;
@@ -40,6 +42,8 @@ export interface PacienteDetail {
   nome_completo: string;
   data_nascimento: string;
   sexo: string;
+  cpf?: string | null;
+  cns?: string | null;
   status: boolean;
   data_cadastro: string;
   enderecos: EnderecoData[];
@@ -51,6 +55,8 @@ export interface PacienteCreatePayload {
   nome_completo: string;
   data_nascimento: string;
   sexo: string;
+  cpf?: string | null;
+  cns?: string | null;
   endereco?: EnderecoData;
   enderecos?: EnderecoData[];
   responsaveis: ResponsavelData[];
@@ -60,6 +66,8 @@ export interface PacienteUpdatePayload {
   nome_completo?: string;
   data_nascimento?: string;
   sexo?: string;
+  cpf?: string | null;
+  cns?: string | null;
   enderecos?: EnderecoData[];
   responsaveis?: ResponsavelData[];
 }

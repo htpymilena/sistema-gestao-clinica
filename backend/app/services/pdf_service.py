@@ -201,16 +201,19 @@ def gerar_pdf_parecer(dados_fotografia: Dict[str, Any]) -> bytes:
     autenticacao = dados_fotografia.get("autenticacao") or {}
 
     # 1. Cabeçalho Oficial ou Neutro
-    if clinica.get("nome"):
+    if clinica.get("nome") or clinica.get("cnes"):
         header_data = []
         col_widths = []
         logo_path = clinica.get("logotipo")
         has_logo = logo_path and os.path.exists(logo_path)
 
-        clinic_info = [
-            Paragraph(_escape(clinica["nome"]), style_clinic_name),
-            Paragraph(_escape(clinica.get("endereco", "")), style_clinic_sub),
-        ]
+        clinic_info = []
+        if clinica.get("nome"):
+            clinic_info.append(Paragraph(_escape(clinica["nome"]), style_clinic_name))
+        if clinica.get("endereco"):
+            clinic_info.append(Paragraph(_escape(clinica["endereco"]), style_clinic_sub))
+        if clinica.get("cnes"):
+            clinic_info.append(Paragraph(f"<b>CNES:</b> {_escape(str(clinica['cnes']))}", style_clinic_sub))
 
         if has_logo:
             col_widths = [2.5 * cm, A4[0] - 4 * cm - 2.5 * cm]
@@ -234,7 +237,15 @@ def gerar_pdf_parecer(dados_fotografia: Dict[str, Any]) -> bytes:
         elements.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#cbd5e1"), spaceAfter=10))
 
     elements.append(Paragraph("PARECER CONCLUSIVO", style_title))
+    sub_parts = []
+    if documento.get("tipo_finalidade"):
+        sub_parts.append(f"Tipo: {_escape(documento['tipo_finalidade'])}")
     if documento.get("finalidade"):
+        sub_parts.append(f"Finalidade: {_escape(documento['finalidade'])}")
+    if documento.get("unidade_saude_referencia"):
+        sub_parts.append(f"Unidade de Saúde (Origem/Destino): {_escape(documento['unidade_saude_referencia'])}")
+
+    if sub_parts:
         style_sub = ParagraphStyle(
             "FinalidadeSub",
             parent=styles["Normal"],
@@ -245,7 +256,7 @@ def gerar_pdf_parecer(dados_fotografia: Dict[str, Any]) -> bytes:
             alignment=1,
             spaceAfter=10,
         )
-        elements.append(Paragraph(f"Finalidade: {_escape(documento['finalidade'])}", style_sub))
+        elements.append(Paragraph("<br/>".join(sub_parts), style_sub))
     else:
         elements.append(Spacer(1, 8))
 
@@ -270,6 +281,13 @@ def gerar_pdf_parecer(dados_fotografia: Dict[str, Any]) -> bytes:
         escola_serie.append(f"<b>Instituição/Escola:</b> {_escape(documento['escola'])}")
     escola_serie_str = "<br/>".join(escola_serie) if escola_serie else "Não informada"
 
+    docs_pac = []
+    if paciente.get("cpf"):
+        docs_pac.append(f"<b>CPF:</b> {_escape(paciente['cpf'])}")
+    if paciente.get("cns"):
+        docs_pac.append(f"<b>CNS:</b> {_escape(paciente['cns'])}")
+    docs_pac_str = " | ".join(docs_pac)
+
     ident_table_data = [
         [
             Paragraph("Nome Completo:", style_field_label),
@@ -291,12 +309,7 @@ def gerar_pdf_parecer(dados_fotografia: Dict[str, Any]) -> bytes:
         ]
     ]
 
-    w_col = (A4[0] - 4 * cm)
-    ident_table = Table(
-        ident_table_data,
-        colWidths=[3.2 * cm, w_col * 0.45 - 3.2 * cm, 2.5 * cm, w_col * 0.55 - 2.5 * cm]
-    )
-    ident_table.setStyle(TableStyle([
+    table_styles = [
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('LEFTPADDING', (0, 0), (-1, -1), 4),
         ('RIGHTPADDING', (0, 0), (-1, -1), 4),
@@ -306,7 +319,23 @@ def gerar_pdf_parecer(dados_fotografia: Dict[str, Any]) -> bytes:
         ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
         ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#f1f5f9")),
         ('SPAN', (1, 2), (3, 2)),  # Responsáveis ocupa as colunas restantes
-    ]))
+    ]
+
+    if docs_pac_str:
+        ident_table_data.append([
+            Paragraph("Documentos:", style_field_label),
+            Paragraph(docs_pac_str, style_field_val),
+            Paragraph("", style_field_label),
+            Paragraph("", style_field_val),
+        ])
+        table_styles.append(('SPAN', (1, 3), (3, 3)))
+
+    w_col = (A4[0] - 4 * cm)
+    ident_table = Table(
+        ident_table_data,
+        colWidths=[3.2 * cm, w_col * 0.45 - 3.2 * cm, 2.5 * cm, w_col * 0.55 - 2.5 * cm]
+    )
+    ident_table.setStyle(TableStyle(table_styles))
     elements.append(ident_table)
     elements.append(Spacer(1, 8))
 

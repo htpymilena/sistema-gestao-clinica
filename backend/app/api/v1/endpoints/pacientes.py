@@ -57,6 +57,8 @@ def create_paciente(
         nome_completo=paciente_in.nome_completo,
         data_nascimento=paciente_in.data_nascimento,
         sexo=paciente_in.sexo,
+        cpf=paciente_in.cpf,
+        cns=paciente_in.cns,
         status=True,
     )
     db.add(novo_paciente)
@@ -154,6 +156,8 @@ def list_pacientes(
                 nome_completo=pac.nome_completo,
                 data_nascimento=pac.data_nascimento,
                 sexo=pac.sexo,
+                cpf=pac.cpf,
+                cns=pac.cns,
                 status=pac.status,
                 data_cadastro=pac.data_cadastro or pac.data_criacao,
                 responsavel_principal=resp_principal,
@@ -200,6 +204,8 @@ def get_paciente(
         nome_completo=paciente.nome_completo,
         data_nascimento=paciente.data_nascimento,
         sexo=paciente.sexo,
+        cpf=paciente.cpf,
+        cns=paciente.cns,
         status=paciente.status,
         data_cadastro=paciente.data_cadastro or paciente.data_criacao,
         enderecos=[EnderecoResponse.model_validate(e) for e in paciente.enderecos],
@@ -234,6 +240,10 @@ def update_paciente(
         paciente.data_nascimento = paciente_update.data_nascimento
     if paciente_update.sexo is not None:
         paciente.sexo = paciente_update.sexo
+    if "cpf" in paciente_update.model_fields_set:
+        paciente.cpf = paciente_update.cpf
+    if "cns" in paciente_update.model_fields_set:
+        paciente.cns = paciente_update.cns
 
     # Atualização de endereços
     if paciente_update.enderecos is not None:

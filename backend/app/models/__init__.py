@@ -8,6 +8,7 @@ from app.models.sessao import Sessao
 from app.models.anotacao_sessao import AnotacaoSessao
 from app.models.parecer_conclusivo import ParecerConclusivo
 from app.models.bloqueio_agenda import BloqueioAgenda
+from app.models.auditoria_exportacao import AuditoriaExportacao
 
 __all__ = [
     "BaseEntity",
@@ -20,4 +21,5 @@ __all__ = [
     "AnotacaoSessao",
     "ParecerConclusivo",
     "BloqueioAgenda",
+    "AuditoriaExportacao",
 ]

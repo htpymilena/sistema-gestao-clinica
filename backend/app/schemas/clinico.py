@@ -16,6 +16,13 @@ class AnamneseInput(BaseModel):
     sensibilidade_etiquetas: Optional[str] = None
     historico_familiar: Optional[str] = None
     adesao_regras: Optional[str] = None
+    idade_gestacional: Optional[int] = Field(None, ge=20, le=45, description="Idade gestacional ao nascer em semanas (SINASC)")
+    peso_nascer: Optional[int] = Field(None, ge=200, le=8000, description="Peso ao nascer em gramas (SINASC)")
+    apgar_1min: Optional[int] = Field(None, ge=0, le=10, description="Índice de Apgar no 1º minuto (0 a 10)")
+    apgar_5min: Optional[int] = Field(None, ge=0, le=10, description="Índice de Apgar no 5º minuto (0 a 10)")
+    rede_apoio_familiar: Optional[str] = Field(None, description="Rede de apoio familiar e cuidadores (DSS)")
+    acesso_servicos_saude: Optional[str] = Field(None, description="Condições de acesso aos serviços de saúde (DSS)")
+    ubs_referencia: Optional[str] = Field(None, max_length=255, description="UBS/APS de referência do paciente (DSS)")
     observacao: Optional[str] = None
 
 
@@ -31,6 +38,13 @@ class AnamneseResponse(BaseModel):
     sensibilidade_etiquetas: Optional[str] = None
     historico_familiar: Optional[str] = None
     adesao_regras: Optional[str] = None
+    idade_gestacional: Optional[int] = None
+    peso_nascer: Optional[int] = None
+    apgar_1min: Optional[int] = None
+    apgar_5min: Optional[int] = None
+    rede_apoio_familiar: Optional[str] = None
+    acesso_servicos_saude: Optional[str] = None
+    ubs_referencia: Optional[str] = None
     observacao: Optional[str] = None
     data_registro: datetime
     data_ultima_atualizacao: datetime
@@ -82,6 +96,8 @@ class ProntuarioPacienteResponse(BaseModel):
     nome: str
     data_nascimento: date
     sexo: Optional[str] = None
+    cpf: Optional[str] = None
+    cns: Optional[str] = None
     status: bool
     anamnese: Optional[AnamneseResponse] = None
     sessoes: List[SessaoProntuarioResponse] = []

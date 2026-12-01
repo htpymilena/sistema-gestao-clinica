@@ -60,6 +60,8 @@ def create_user(
         email=user_in.email,
         senha=get_password_hash(user_in.senha),
         role=user_in.role,
+        cns=user_in.cns,
+        cbo=user_in.cbo,
         status=True
     )
     db.add(novo_usuario)
@@ -110,6 +112,10 @@ def update_user(
         user.role = user_in.role
     if user_in.status is not None:
         user.status = user_in.status
+    if "cns" in user_in.model_fields_set:
+        user.cns = user_in.cns
+    if "cbo" in user_in.model_fields_set:
+        user.cbo = user_in.cbo
 
     db.commit()
     db.refresh(user)

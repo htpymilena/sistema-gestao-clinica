@@ -18,7 +18,9 @@ from app.models import (
     Anamnese,
     Sessao,
     AnotacaoSessao,
-    ParecerConclusivo
+    ParecerConclusivo,
+    BloqueioAgenda,
+    AuditoriaExportacao
 )
 
 config = context.config

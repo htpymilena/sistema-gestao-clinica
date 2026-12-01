@@ -11,7 +11,17 @@ class ParecerInput(BaseModel):
     """Esquema de entrada para criação ou atualização de rascunho de parecer conclusivo."""
     escola: Optional[str] = Field(None, description="Nome da escola do paciente")
     serie: Optional[str] = Field(None, description="Série ou ano escolar")
-    finalidade: Optional[str] = Field(None, description="Finalidade do documento (ex: escolar, neuropediatra)")
+    tipo_finalidade: Optional[str] = Field(
+        None,
+        max_length=80,
+        description="Categoria da finalidade (ex: Avaliação Escolar, Encaminhamento Especializado, Encaminhamento para UBS/APS, Contrarreferência para UBS/APS)"
+    )
+    unidade_saude_referencia: Optional[str] = Field(
+        None,
+        max_length=255,
+        description="Unidade de saúde de origem ou destino (ex: UBS Vila Mariana)"
+    )
+    finalidade: Optional[str] = Field(None, description="Finalidade do documento (ex: escolar, neuropediatra, contrarreferência UBS/APS)")
     historico_desenvolvimento: Optional[str] = Field(None, description="História clínica e do desenvolvimento")
     exame_estado_mental: Optional[str] = Field(None, description="Exame do estado mental infantil")
     hipotese_diagnostica: Optional[str] = Field(None, description="Hipótese clínica descritiva")
@@ -26,6 +36,8 @@ class ParecerInput(BaseModel):
     @field_validator(
         "escola",
         "serie",
+        "tipo_finalidade",
+        "unidade_saude_referencia",
         "finalidade",
         "historico_desenvolvimento",
         "exame_estado_mental",
@@ -72,6 +84,8 @@ class ParecerEmitirInput(BaseModel):
     # Campos opcionais para atualização final imediata antes da emissão
     escola: Optional[str] = None
     serie: Optional[str] = None
+    tipo_finalidade: Optional[str] = Field(None, max_length=80)
+    unidade_saude_referencia: Optional[str] = Field(None, max_length=255)
     finalidade: Optional[str] = None
     historico_desenvolvimento: Optional[str] = None
     exame_estado_mental: Optional[str] = None
@@ -91,7 +105,8 @@ class ParecerEmitirInput(BaseModel):
             raise ValueError("O campo profissional obrigatório não pode ser vazio ou conter apenas espaços.")
         return v.strip()
 
-    @field_validator("crm", "rqe", "escola", "serie", "finalidade", "historico_desenvolvimento",
+    @field_validator("crm", "rqe", "escola", "serie", "tipo_finalidade", "unidade_saude_referencia",
+                     "finalidade", "historico_desenvolvimento",
                      "exame_estado_mental", "hipotese_diagnostica", "conduta_recomendacoes",
                      "cid_codigo", "autorizacao_responsavel_nome", "autorizacao_forma", mode="before")
     @classmethod
@@ -126,6 +141,8 @@ class ParecerListItemResponse(BaseModel):
     usuario_id: Optional[uuid.UUID] = None
     doutora_nome: Optional[str] = None
     estado: str  # "Rascunho" ou "Emitido"
+    tipo_finalidade: Optional[str] = None
+    unidade_saude_referencia: Optional[str] = None
     finalidade: Optional[str] = None
     data_emissao: Optional[datetime] = None
     data_criacao: datetime
@@ -144,6 +161,8 @@ class ParecerDetailResponse(BaseModel):
     data_emissao: Optional[datetime] = None
     escola: Optional[str] = None
     serie: Optional[str] = None
+    tipo_finalidade: Optional[str] = None
+    unidade_saude_referencia: Optional[str] = None
     finalidade: Optional[str] = None
     historico_desenvolvimento: Optional[str] = None
     exame_estado_mental: Optional[str] = None

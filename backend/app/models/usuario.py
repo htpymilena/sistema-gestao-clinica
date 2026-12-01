@@ -10,6 +10,8 @@ class Usuario(BaseEntity):
     email = Column(String(255), unique=True, index=True, nullable=False)
     senha = Column(String(255), nullable=False)
     role = Column(String(50), nullable=False)  # Secretária, Doutora, Administração
+    cns = Column(String(20), nullable=True)
+    cbo = Column(String(10), nullable=True)
 
     sessoes = relationship("Sessao", back_populates="usuario")
     bloqueios = relationship(

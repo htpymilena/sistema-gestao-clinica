@@ -2,7 +2,7 @@ import uuid
 from typing import List, Optional
 from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from app.core.validators import clean_cpf, validate_cpf, format_cpf
+from app.core.validators import clean_cpf, validate_cpf, format_cpf, validate_cns, format_cns
 
 
 # ---------------------------------------------------------
@@ -104,10 +104,44 @@ class ResponsavelResponse(ResponsavelBase):
 # ---------------------------------------------------------
 # Schemas de Paciente
 # ---------------------------------------------------------
+def _validate_optional_patient_cpf(v: Optional[str]) -> Optional[str]:
+    if v is None:
+        return None
+    s = str(v).strip()
+    if not s:
+        return None
+    if not validate_cpf(s):
+        raise ValueError("CPF do paciente inválido.")
+    return format_cpf(s)
+
+
+def _validate_optional_patient_cns(v: Optional[str]) -> Optional[str]:
+    if v is None:
+        return None
+    s = str(v).strip()
+    if not s:
+        return None
+    if not validate_cns(s):
+        raise ValueError("CNS do paciente inválido. Deve conter 15 dígitos válidos.")
+    return format_cns(s)
+
+
 class PacienteBase(BaseModel):
     nome_completo: str = Field(..., min_length=3, max_length=255)
     data_nascimento: date
     sexo: str = Field(..., description="Masculino, Feminino ou Outro")
+    cpf: Optional[str] = Field(None, description="CPF opcional do paciente")
+    cns: Optional[str] = Field(None, description="Cartão Nacional de Saúde (CNS) opcional do paciente")
+
+    @field_validator("cpf", mode="before")
+    @classmethod
+    def check_cpf(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_patient_cpf(v)
+
+    @field_validator("cns", mode="before")
+    @classmethod
+    def check_cns(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_patient_cns(v)
 
 
 class PacienteCreate(PacienteBase):
@@ -133,8 +167,20 @@ class PacienteUpdate(BaseModel):
     nome_completo: Optional[str] = None
     data_nascimento: Optional[date] = None
     sexo: Optional[str] = None
+    cpf: Optional[str] = None
+    cns: Optional[str] = None
     enderecos: Optional[List[EnderecoUpdate]] = None
     responsaveis: Optional[List[ResponsavelUpdate]] = None
+
+    @field_validator("cpf", mode="before")
+    @classmethod
+    def check_cpf(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_patient_cpf(v)
+
+    @field_validator("cns", mode="before")
+    @classmethod
+    def check_cns(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_optional_patient_cns(v)
 
 
 class PacienteListItemResponse(BaseModel):
@@ -142,6 +188,8 @@ class PacienteListItemResponse(BaseModel):
     nome_completo: str
     data_nascimento: date
     sexo: str
+    cpf: Optional[str] = None
+    cns: Optional[str] = None
     status: bool
     data_cadastro: datetime
     responsavel_principal: Optional[str] = None
@@ -156,6 +204,8 @@ class PacienteDetailResponse(BaseModel):
     nome_completo: str
     data_nascimento: date
     sexo: str
+    cpf: Optional[str] = None
+    cns: Optional[str] = None
     status: bool
     data_cadastro: datetime
     enderecos: List[EnderecoResponse] = []

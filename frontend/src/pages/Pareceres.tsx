@@ -15,11 +15,12 @@ import {
   Send,
   Clock,
   Calendar,
+  FileCode2,
 } from 'lucide-react';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Panel } from '../components/ui/Panel';
 import { Badge } from '../components/ui/Badge';
-import { Button } from '../components/ui/Button';
+import { Button, ButtonGroup } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { CityCombobox } from '../components/ui/CityCombobox';
 import { useAuth } from '../context/AuthContext';
@@ -30,6 +31,7 @@ import {
   updateParecer,
   emitirParecer,
   downloadParecerPdf,
+  exportParecerFhir,
   type ParecerListItem,
   type ParecerDetail,
   type ParecerInputPayload,
@@ -42,6 +44,14 @@ import {
   type PacienteDetail,
 } from '../api/pacientes';
 import { formatDateBR, formatDateTimeBR, calculateAge } from '../utils/masks';
+
+const FINALIDADE_PARECER_OPCOES = [
+  'Avaliação / Acompanhamento Escolar',
+  'Encaminhamento Especializado',
+  'Encaminhamento para UBS / APS',
+  'Contrarreferência para UBS / APS',
+  'Outro',
+];
 
 export interface PareceresPageProps {
   initialPatientId?: string | null;
@@ -64,6 +74,7 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [isExportingFhir, setIsExportingFhir] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -92,6 +103,8 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
   }>({
     escola: '',
     serie: '',
+    tipo_finalidade: '',
+    unidade_saude_referencia: '',
     finalidade: '',
     historico_desenvolvimento: '',
     exame_estado_mental: '',
@@ -157,6 +170,8 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
     setForm({
       escola: '',
       serie: '',
+      tipo_finalidade: '',
+      unidade_saude_referencia: '',
       finalidade: '',
       historico_desenvolvimento: '',
       exame_estado_mental: '',
@@ -200,6 +215,8 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
       setForm({
         escola: detail.escola || '',
         serie: detail.serie || '',
+        tipo_finalidade: detail.tipo_finalidade || '',
+        unidade_saude_referencia: detail.unidade_saude_referencia || '',
         finalidade: detail.finalidade || '',
         historico_desenvolvimento: detail.historico_desenvolvimento || '',
         exame_estado_mental: detail.exame_estado_mental || '',
@@ -257,6 +274,8 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
     const payload: ParecerInputPayload = {
       escola: form.escola || null,
       serie: form.serie || null,
+      tipo_finalidade: form.tipo_finalidade || null,
+      unidade_saude_referencia: form.unidade_saude_referencia || null,
       finalidade: form.finalidade || null,
       historico_desenvolvimento: form.historico_desenvolvimento || null,
       exame_estado_mental: form.exame_estado_mental || null,
@@ -303,6 +322,8 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
       local_emissao: form.local_emissao.trim(),
       escola: form.escola || null,
       serie: form.serie || null,
+      tipo_finalidade: form.tipo_finalidade || null,
+      unidade_saude_referencia: form.unidade_saude_referencia || null,
       finalidade: form.finalidade || null,
       historico_desenvolvimento: form.historico_desenvolvimento || null,
       exame_estado_mental: form.exame_estado_mental || null,
@@ -336,22 +357,41 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
     }
   };
 
+  const buildExportFileName = (extension: string) => {
+    const partes = patientDetail?.nome_completo?.trim().split(/\s+/) || [];
+    const primeiroNome = partes[0] || 'paciente';
+    const ultimoSobrenome = partes.length > 1 ? partes[partes.length - 1] : '';
+    const nomeSobrenome = ultimoSobrenome ? `${primeiroNome}_${ultimoSobrenome}` : primeiroNome;
+    return `${nomeSobrenome.toLowerCase().replace(/[^a-z0-9_]/g, '')}.${extension}`;
+  };
+
   // Download do PDF com nome e sobrenome do paciente
   const handleDownloadPdf = async (parecerId: string) => {
     if (!selectedPatientId) return;
     try {
       setIsDownloading(true);
       setErrorMsg(null);
-      const partes = patientDetail?.nome_completo?.trim().split(/\s+/) || [];
-      const primeiroNome = partes[0] || 'paciente';
-      const ultimoSobrenome = partes.length > 1 ? partes[partes.length - 1] : '';
-      const nomeSobrenome = ultimoSobrenome ? `${primeiroNome}_${ultimoSobrenome}` : primeiroNome;
-      const safeName = `${nomeSobrenome.toLowerCase().replace(/[^a-z0-9_]/g, '')}.pdf`;
-      await downloadParecerPdf(selectedPatientId, parecerId, safeName);
+      await downloadParecerPdf(selectedPatientId, parecerId, buildExportFileName('pdf'));
     } catch (err: any) {
       setErrorMsg(err.message || 'Falha ao baixar o arquivo PDF.');
     } finally {
       setIsDownloading(false);
+    }
+  };
+
+  // Exportação HL7 FHIR R4 do parecer emitido
+  const handleExportFhir = async (parecerId: string) => {
+    if (!selectedPatientId) return;
+    try {
+      setIsExportingFhir(true);
+      setErrorMsg(null);
+      await exportParecerFhir(selectedPatientId, parecerId, buildExportFileName('fhir.json'));
+      setSuccessMsg('Documento HL7 FHIR R4 exportado com sucesso.');
+      setTimeout(() => setSuccessMsg(null), 4000);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Falha ao exportar documento HL7 FHIR R4.');
+    } finally {
+      setIsExportingFhir(false);
     }
   };
 
@@ -669,12 +709,18 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
                                     Profissional: {p.doutora_nome}
                                   </span>
                                 )}
+
+                                {p.unidade_saude_referencia && (
+                                  <span className="text-[#1F4687]">
+                                    Unidade: <strong>{p.unidade_saude_referencia}</strong>
+                                  </span>
+                                )}
                               </div>
                             </div>
 
                             <div className="flex items-center space-x-2 shrink-0">
                               {emitido ? (
-                                <>
+                                <ButtonGroup>
                                   <Button
                                     variant="secondary"
                                     size="sm"
@@ -693,7 +739,18 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
                                     <Download className="w-4 h-4 mr-1.5" />
                                     Baixar PDF
                                   </Button>
-                                </>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={isExportingFhir}
+                                    isLoading={isExportingFhir}
+                                    loadingText="Exportando…"
+                                    onClick={() => handleExportFhir(p.id)}
+                                  >
+                                    <FileCode2 className="w-4 h-4 mr-1.5" />
+                                    Exportar FHIR
+                                  </Button>
+                                </ButtonGroup>
                               ) : (
                                 <Button
                                   variant="primary"
@@ -756,16 +813,29 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
                   <div className="flex items-center space-x-2">
                     {isEmitido ? (
                       currentParecerId && (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          disabled={isDownloading}
-                          onClick={() => handleDownloadPdf(currentParecerId)}
-                          className="bg-[#1F5E4B] hover:bg-[#164336]"
-                        >
-                          <Download className="w-4 h-4 mr-1.5" />
-                          Baixar PDF Oficial
-                        </Button>
+                        <ButtonGroup>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={isDownloading}
+                            onClick={() => handleDownloadPdf(currentParecerId)}
+                            className="bg-[#1F5E4B] hover:bg-[#164336]"
+                          >
+                            <Download className="w-4 h-4 mr-1.5" />
+                            Baixar PDF Oficial
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isExportingFhir}
+                            isLoading={isExportingFhir}
+                            loadingText="Exportando…"
+                            onClick={() => handleExportFhir(currentParecerId)}
+                          >
+                            <FileCode2 className="w-4 h-4 mr-1.5" />
+                            Exportar FHIR
+                          </Button>
+                        </ButtonGroup>
                       )
                     ) : (
                       <>
@@ -822,7 +892,7 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
                 {/* AS SEIS PARTES ESTRUTURADAS */}
                 <div className="space-y-5">
                   {/* PARTE 1: IDENTIFICAÇÃO ESCOLAR E FINALIDADE */}
-                  <Panel title="Parte 1: Identificação Escolar e Finalidade do Documento">
+                  <Panel title="Parte 1: Identificação Escolar, Encaminhamento e Finalidade do Documento">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[13px] font-semibold text-[#1E293B] mb-1">
@@ -852,6 +922,39 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
                         />
                       </div>
 
+                      <div>
+                        <label className="block text-[13px] font-semibold text-[#1E293B] mb-1">
+                          Tipo de Finalidade / Fluxo de Rede <span className="text-[#64748B] text-[12px] font-normal">(Opcional)</span>
+                        </label>
+                        <select
+                          disabled={isEmitido}
+                          value={form.tipo_finalidade || ''}
+                          onChange={(e) => setForm({ ...form, tipo_finalidade: e.target.value })}
+                          className="w-full px-3 py-2 bg-white border border-[#C5D3E6] rounded-lg text-[14px] text-[#1B2A41] disabled:bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE]"
+                        >
+                          <option value="">Selecione (opcional)…</option>
+                          {FINALIDADE_PARECER_OPCOES.map((op) => (
+                            <option key={op} value={op}>
+                              {op}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[13px] font-semibold text-[#1E293B] mb-1">
+                          Unidade de Saúde de Origem ou Destino (UBS/APS) <span className="text-[#64748B] text-[12px] font-normal">(Opcional)</span>
+                        </label>
+                        <input
+                          type="text"
+                          disabled={isEmitido}
+                          placeholder="Ex: UBS Vila Mariana — Equipe 02"
+                          value={form.unidade_saude_referencia || ''}
+                          onChange={(e) => setForm({ ...form, unidade_saude_referencia: e.target.value })}
+                          className="w-full px-3 py-2 bg-white border border-[#C5D3E6] rounded-lg text-[14px] text-[#1B2A41] disabled:bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE]"
+                        />
+                      </div>
+
                       <div className="md:col-span-2">
                         <label className="block text-[13px] font-semibold text-[#1E293B] mb-1">
                           Finalidade do Parecer <span className="text-[#C93B2B]">*</span>
@@ -859,7 +962,7 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
                         <textarea
                           rows={2}
                           disabled={isEmitido}
-                          placeholder="Ex: Encaminhamento para adaptações pedagógicas curriculares e avaliação neuropediátrica..."
+                          placeholder="Ex: Contrarreferência à UBS/APS ou encaminhamento para avaliação neuropediátrica e adaptações pedagógicas..."
                           value={form.finalidade || ''}
                           onChange={(e) => setForm({ ...form, finalidade: e.target.value })}
                           className="w-full px-3 py-2 bg-white border border-[#C5D3E6] rounded-lg text-[14px] text-[#1B2A41] disabled:bg-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE]"
@@ -1161,6 +1264,12 @@ export const PareceresPage: React.FC<PareceresPageProps> = ({
               {patientDetail?.responsaveis?.map((r) => `${r.nome_completo} (${r.parentesco})`).join(', ') || 'Nenhum responsável registrado'}
             </p>
             <p><strong>Escola / Série:</strong> {form.escola || 'Não informado'} — {form.serie || 'Não informado'}</p>
+            {form.tipo_finalidade && (
+              <p><strong>Tipo de Finalidade:</strong> {form.tipo_finalidade}</p>
+            )}
+            {form.unidade_saude_referencia && (
+              <p><strong>Unidade de Saúde (Origem/Destino):</strong> {form.unidade_saude_referencia}</p>
+            )}
             <p><strong>Finalidade:</strong> {form.finalidade || 'Não informada'}</p>
             <p>
               <strong>Código Diagnóstico (CID):</strong>{' '}

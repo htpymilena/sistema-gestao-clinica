@@ -71,6 +71,13 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
     sensibilidade_etiquetas: '',
     historico_familiar: '',
     adesao_regras: '',
+    idade_gestacional: null,
+    peso_nascer: null,
+    apgar_1min: null,
+    apgar_5min: null,
+    rede_apoio_familiar: '',
+    acesso_servicos_saude: '',
+    ubs_referencia: '',
     observacao: '',
   });
   const [isSavingAnamnese, setIsSavingAnamnese] = useState<boolean>(false);
@@ -120,6 +127,13 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
           sensibilidade_etiquetas: data.anamnese.sensibilidade_etiquetas || '',
           historico_familiar: data.anamnese.historico_familiar || '',
           adesao_regras: data.anamnese.adesao_regras || '',
+          idade_gestacional: data.anamnese.idade_gestacional ?? null,
+          peso_nascer: data.anamnese.peso_nascer ?? null,
+          apgar_1min: data.anamnese.apgar_1min ?? null,
+          apgar_5min: data.anamnese.apgar_5min ?? null,
+          rede_apoio_familiar: data.anamnese.rede_apoio_familiar || '',
+          acesso_servicos_saude: data.anamnese.acesso_servicos_saude || '',
+          ubs_referencia: data.anamnese.ubs_referencia || '',
           observacao: data.anamnese.observacao || '',
         });
       } else {
@@ -132,6 +146,13 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
           sensibilidade_etiquetas: '',
           historico_familiar: '',
           adesao_regras: '',
+          idade_gestacional: null,
+          peso_nascer: null,
+          apgar_1min: null,
+          apgar_5min: null,
+          rede_apoio_familiar: '',
+          acesso_servicos_saude: '',
+          ubs_referencia: '',
           observacao: '',
         });
       }
@@ -166,7 +187,13 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
       setIsSavingAnamnese(true);
       setError(null);
       setSuccessMsg(null);
-      const updated = await saveAnamnese(selectedPatientId, anamneseForm);
+      const payload: Partial<AnamneseData> = {
+        ...anamneseForm,
+        ubs_referencia: anamneseForm.ubs_referencia?.trim() || null,
+        rede_apoio_familiar: anamneseForm.rede_apoio_familiar?.trim() || null,
+        acesso_servicos_saude: anamneseForm.acesso_servicos_saude?.trim() || null,
+      };
+      const updated = await saveAnamnese(selectedPatientId, payload);
       setSuccessMsg('Anamnese clínica salva com sucesso!');
       if (prontuario) {
         setProntuario({
@@ -339,6 +366,8 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                 Data de Nascimento: <strong>{formatDateBR(prontuario?.data_nascimento)}</strong>
                 {prontuario?.data_nascimento && ` (${calculateAge(prontuario.data_nascimento)})`}
                 {prontuario?.sexo && ` · Sexo: ${prontuario.sexo}`}
+                {prontuario?.cpf && ` · CPF: ${prontuario.cpf}`}
+                {prontuario?.cns && ` · CNS: ${prontuario.cns}`}
               </p>
             </div>
           </div>
@@ -557,6 +586,141 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                     placeholder="Ex: Compreende comandos simples, necessita de pistas visuais para atividades..."
                     className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
                   />
+                </div>
+              </div>
+
+              {/* Dados Perinatais (Referência SINASC - Opcional) */}
+              <div className="p-4 bg-[#EEF3FA]/70 border border-[#C5D3E6] rounded-lg space-y-3">
+                <div className="text-[13px] font-semibold text-[#1F4687] uppercase tracking-wide">
+                  Dados Perinatais — Referência SINASC (Opcional)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                      Idade Gestacional (semanas)
+                    </label>
+                    <input
+                      type="number"
+                      min={20}
+                      max={45}
+                      placeholder="Ex: 39"
+                      value={anamneseForm.idade_gestacional ?? ''}
+                      onChange={(e) =>
+                        setAnamneseForm({
+                          ...anamneseForm,
+                          idade_gestacional: e.target.value === '' ? null : Number(e.target.value),
+                        })
+                      }
+                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                      Peso ao Nascer (gramas)
+                    </label>
+                    <input
+                      type="number"
+                      min={200}
+                      max={8000}
+                      placeholder="Ex: 3250"
+                      value={anamneseForm.peso_nascer ?? ''}
+                      onChange={(e) =>
+                        setAnamneseForm({
+                          ...anamneseForm,
+                          peso_nascer: e.target.value === '' ? null : Number(e.target.value),
+                        })
+                      }
+                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                      Apgar 1º minuto (0 a 10)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      placeholder="Ex: 8"
+                      value={anamneseForm.apgar_1min ?? ''}
+                      onChange={(e) =>
+                        setAnamneseForm({
+                          ...anamneseForm,
+                          apgar_1min: e.target.value === '' ? null : Number(e.target.value),
+                        })
+                      }
+                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                      Apgar 5º minuto (0 a 10)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      placeholder="Ex: 9"
+                      value={anamneseForm.apgar_5min ?? ''}
+                      onChange={(e) =>
+                        setAnamneseForm({
+                          ...anamneseForm,
+                          apgar_5min: e.target.value === '' ? null : Number(e.target.value),
+                        })
+                      }
+                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Contexto Social e Rede de Cuidado (Determinantes Sociais da Saúde - Opcional) */}
+              <div className="p-4 bg-[#EEF3FA]/70 border border-[#C5D3E6] rounded-lg space-y-3">
+                <div className="text-[13px] font-semibold text-[#1F4687] uppercase tracking-wide">
+                  Contexto Social e Rede de Cuidado — Determinantes Sociais da Saúde (Opcional)
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="md:col-span-2">
+                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                      UBS / Unidade de APS de Referência
+                    </label>
+                    <input
+                      type="text"
+                      value={anamneseForm.ubs_referencia || ''}
+                      onChange={(e) => setAnamneseForm({ ...anamneseForm, ubs_referencia: e.target.value })}
+                      placeholder="Ex: UBS Jardim São Paulo"
+                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                      Rede de Apoio Familiar
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={anamneseForm.rede_apoio_familiar || ''}
+                      onChange={(e) => setAnamneseForm({ ...anamneseForm, rede_apoio_familiar: e.target.value })}
+                      placeholder="Ex: Cuidado compartilhado entre mãe, pai e avó materna..."
+                      className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                      Acesso aos Serviços de Saúde
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={anamneseForm.acesso_servicos_saude || ''}
+                      onChange={(e) => setAnamneseForm({ ...anamneseForm, acesso_servicos_saude: e.target.value })}
+                      placeholder="Ex: Acompanhamento pediátrico regular na UBS e transporte municipal..."
+                      className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 

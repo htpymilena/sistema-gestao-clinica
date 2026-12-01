@@ -8,6 +8,7 @@ import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { maskCNS, maskCBO } from '../utils/masks';
 import { 
   UserPlus, 
   Search, 
@@ -40,6 +41,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
   const [createEmail, setCreateEmail] = useState('');
   const [createRole, setCreateRole] = useState<UserRole | ''>('');
   const [createSenha, setCreateSenha] = useState('');
+  const [createCns, setCreateCns] = useState('');
+  const [createCbo, setCreateCbo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Formulário de Edição
@@ -47,6 +50,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
   const [editEmail, setEditEmail] = useState('');
   const [editRole, setEditRole] = useState<UserRole>('Secretária');
   const [editStatus, setEditStatus] = useState<boolean>(true);
+  const [editCns, setEditCns] = useState('');
+  const [editCbo, setEditCbo] = useState('');
 
   // Formulário de Reset de Senha
   const [novaSenha, setNovaSenha] = useState('');
@@ -76,6 +81,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
     setCreateEmail('');
     setCreateRole('');
     setCreateSenha('');
+    setCreateCns('');
+    setCreateCbo('');
     setFeedback(null);
     setIsCreateOpen(true);
   };
@@ -94,6 +101,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
           email: createEmail.trim(),
           role: createRole,
           senha: createSenha,
+          cns: createCns.trim() || null,
+          cbo: createCbo.trim() || null,
         }),
       });
       setFeedback({ type: 'success', message: `Usuário ${createNome} cadastrado com sucesso!` });
@@ -115,6 +124,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
     setEditEmail(user.email);
     setEditRole(user.role);
     setEditStatus(user.status);
+    setEditCns(maskCNS(user.cns || ''));
+    setEditCbo(maskCBO(user.cbo || ''));
     setFeedback(null);
     setIsEditOpen(true);
   };
@@ -133,6 +144,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
           email: editEmail.trim(),
           role: editRole,
           status: editStatus,
+          cns: editCns.trim() || null,
+          cbo: editCbo.trim() || null,
         }),
       });
       setFeedback({ type: 'success', message: 'Dados do usuário atualizados com sucesso.' });
@@ -305,7 +318,14 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
                         } hover:bg-[#D6E4F7]/40 ${!u.status ? 'opacity-70' : ''}`}
                       >
                         <td className="py-3 px-4 font-medium text-[#1B2A41]">
-                          {u.nome}
+                          <div>{u.nome}</div>
+                          {(u.cbo || u.cns) && (
+                            <div className="text-[11px] font-normal text-[#465A78] mt-0.5">
+                              {u.cbo ? `CBO: ${u.cbo}` : ''}
+                              {u.cbo && u.cns ? ' · ' : ''}
+                              {u.cns ? `CNS: ${u.cns}` : ''}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-4 text-[#465A78]">
                           {u.email}
@@ -435,6 +455,23 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
             </p>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#D3DEEE]">
+            <Input
+              label="CNS do profissional (opcional)"
+              placeholder="000 0000 0000 0000"
+              value={createCns}
+              maxLength={18}
+              onChange={(e) => setCreateCns(maskCNS(e.target.value))}
+            />
+            <Input
+              label="CBO (opcional)"
+              placeholder="Ex: 223810"
+              value={createCbo}
+              maxLength={6}
+              onChange={(e) => setCreateCbo(maskCBO(e.target.value))}
+            />
+          </div>
+
           <div className="pt-4 flex justify-end">
             <ButtonGroup>
               <Button
@@ -501,6 +538,23 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
             <option value="ativo">Ativo</option>
             <option value="inativo">Inativo</option>
           </Select>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#D3DEEE]">
+            <Input
+              label="CNS do profissional (opcional)"
+              placeholder="000 0000 0000 0000"
+              value={editCns}
+              maxLength={18}
+              onChange={(e) => setEditCns(maskCNS(e.target.value))}
+            />
+            <Input
+              label="CBO (opcional)"
+              placeholder="Ex: 223810"
+              value={editCbo}
+              maxLength={6}
+              onChange={(e) => setEditCbo(maskCBO(e.target.value))}
+            />
+          </div>
 
           <div className="pt-4 flex justify-end">
             <ButtonGroup>

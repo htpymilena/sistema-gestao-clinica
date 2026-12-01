@@ -15,6 +15,18 @@ export function maskCPF(value: string = ''): string {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
 }
 
+export function maskCNS(value: string = ''): string {
+  const digits = cleanDigits(value).slice(0, 15);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 7) return `${digits.slice(0, 3)} ${digits.slice(3)}`;
+  if (digits.length <= 11) return `${digits.slice(0, 3)} ${digits.slice(3, 7)} ${digits.slice(7)}`;
+  return `${digits.slice(0, 3)} ${digits.slice(3, 7)} ${digits.slice(7, 11)} ${digits.slice(11)}`;
+}
+
+export function maskCBO(value: string = ''): string {
+  return cleanDigits(value).slice(0, 6);
+}
+
 export function maskCEP(value: string = ''): string {
   const digits = cleanDigits(value).slice(0, 8);
   if (digits.length <= 5) return digits;

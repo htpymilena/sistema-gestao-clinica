@@ -6,6 +6,8 @@ export interface ParecerListItem {
   usuario_id?: string | null;
   doutora_nome?: string | null;
   estado: 'Rascunho' | 'Emitido';
+  tipo_finalidade?: string | null;
+  unidade_saude_referencia?: string | null;
   finalidade?: string | null;
   data_emissao?: string | null;
   data_criacao: string;
@@ -21,6 +23,8 @@ export interface ParecerDetail {
   data_emissao?: string | null;
   escola?: string | null;
   serie?: string | null;
+  tipo_finalidade?: string | null;
+  unidade_saude_referencia?: string | null;
   finalidade?: string | null;
   historico_desenvolvimento?: string | null;
   exame_estado_mental?: string | null;
@@ -41,6 +45,8 @@ export interface ParecerDetail {
 export interface ParecerInputPayload {
   escola?: string | null;
   serie?: string | null;
+  tipo_finalidade?: string | null;
+  unidade_saude_referencia?: string | null;
   finalidade?: string | null;
   historico_desenvolvimento?: string | null;
   exame_estado_mental?: string | null;
@@ -130,14 +136,10 @@ export async function emitirParecer(
   );
 }
 
-/**
- * Realiza o download autenticado do PDF do parecer emitido como Blob,
- * tratando erros e descartando a URL temporária.
- */
-export async function downloadParecerPdf(
-  pacienteId: string,
-  parecerId: string,
-  fallbackFileName: string = 'parecer_conclusivo.pdf'
+async function downloadAuthenticatedDocument(
+  url: string,
+  fallbackFileName: string,
+  defaultErrorMsg: string
 ): Promise<void> {
   const token = localStorage.getItem('token');
   const headers = new Headers();
@@ -145,15 +147,13 @@ export async function downloadParecerPdf(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const url = `${API_BASE_URL}/clinico/pacientes/${encodeURIComponent(pacienteId)}/pareceres/${encodeURIComponent(parecerId)}/pdf`;
-
   const response = await fetch(url, {
     method: 'GET',
     headers,
   });
 
   if (!response.ok) {
-    let errorDetail = 'Erro ao baixar o arquivo PDF.';
+    let errorDetail = defaultErrorMsg;
     try {
       const errJson = await response.json();
       if (typeof errJson.detail === 'string') {
@@ -175,7 +175,6 @@ export async function downloadParecerPdf(
     throw new Error(errorDetail);
   }
 
-  // Obter nome do arquivo do header ou fallback
   let fileName = fallbackFileName;
   const disposition = response.headers.get('Content-Disposition');
   if (disposition && disposition.includes('filename=')) {
@@ -196,9 +195,33 @@ export async function downloadParecerPdf(
     link.click();
     document.body.removeChild(link);
   } finally {
-    // Descarte imediato da URL temporária (liberação de memória)
     setTimeout(() => {
       window.URL.revokeObjectURL(blobUrl);
     }, 1000);
   }
+}
+
+/**
+ * Realiza o download autenticado do PDF do parecer emitido como Blob,
+ * tratando erros e descartando a URL temporária.
+ */
+export async function downloadParecerPdf(
+  pacienteId: string,
+  parecerId: string,
+  fallbackFileName: string = 'parecer_conclusivo.pdf'
+): Promise<void> {
+  const url = `${API_BASE_URL}/clinico/pacientes/${encodeURIComponent(pacienteId)}/pareceres/${encodeURIComponent(parecerId)}/pdf`;
+  return downloadAuthenticatedDocument(url, fallbackFileName, 'Erro ao baixar o arquivo PDF.');
+}
+
+/**
+ * Realiza o download autenticado do documento HL7 FHIR R4 (.fhir.json) do parecer emitido.
+ */
+export async function exportParecerFhir(
+  pacienteId: string,
+  parecerId: string,
+  fallbackFileName: string = 'parecer_conclusivo.fhir.json'
+): Promise<void> {
+  const url = `${API_BASE_URL}/clinico/pacientes/${encodeURIComponent(pacienteId)}/pareceres/${encodeURIComponent(parecerId)}/fhir`;
+  return downloadAuthenticatedDocument(url, fallbackFileName, 'Erro ao exportar o documento HL7 FHIR R4.');
 }

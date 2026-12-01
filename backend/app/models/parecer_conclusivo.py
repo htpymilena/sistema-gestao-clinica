@@ -26,6 +26,8 @@ class ParecerConclusivo(BaseEntity):
     # Identificação e finalidade
     escola = Column(String(255), nullable=True)
     serie = Column(String(100), nullable=True)
+    tipo_finalidade = Column(String(80), nullable=True)
+    unidade_saude_referencia = Column(String(255), nullable=True)
     finalidade = Column(Text, nullable=True)
 
     # Seções clínicas estruturadas

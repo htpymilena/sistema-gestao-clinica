@@ -1,3 +1,4 @@
+import json
 import re
 import unicodedata
 import uuid
@@ -23,8 +24,10 @@ from app.models.anamnese import Anamnese
 from app.models.anotacao_sessao import AnotacaoSessao
 from app.models.parecer_conclusivo import ParecerConclusivo
 from app.models.responsavel import Responsavel
+from app.models.auditoria_exportacao import AuditoriaExportacao
 from app.core.config import settings
 from app.services.pdf_service import gerar_pdf_parecer
+from app.services.fhir_service import gerar_bundle_fhir_parecer
 from app.schemas.clinico import (
     AnamneseInput,
     AnamneseResponse,
@@ -101,6 +104,8 @@ def get_prontuario(
         nome=paciente.nome_completo,
         data_nascimento=paciente.data_nascimento,
         sexo=paciente.sexo,
+        cpf=paciente.cpf,
+        cns=paciente.cns,
         status=paciente.status,
         anamnese=anamnese_resp,
         sessoes=sessoes_resp
@@ -168,6 +173,13 @@ def upsert_anamnese(
         anamnese.sensibilidade_etiquetas = dados.sensibilidade_etiquetas
         anamnese.historico_familiar = dados.historico_familiar
         anamnese.adesao_regras = dados.adesao_regras
+        anamnese.idade_gestacional = dados.idade_gestacional
+        anamnese.peso_nascer = dados.peso_nascer
+        anamnese.apgar_1min = dados.apgar_1min
+        anamnese.apgar_5min = dados.apgar_5min
+        anamnese.rede_apoio_familiar = dados.rede_apoio_familiar
+        anamnese.acesso_servicos_saude = dados.acesso_servicos_saude
+        anamnese.ubs_referencia = dados.ubs_referencia
         anamnese.observacao = dados.observacao
         anamnese.data_ultima_atualizacao = agora
     else:
@@ -182,6 +194,13 @@ def upsert_anamnese(
             sensibilidade_etiquetas=dados.sensibilidade_etiquetas,
             historico_familiar=dados.historico_familiar,
             adesao_regras=dados.adesao_regras,
+            idade_gestacional=dados.idade_gestacional,
+            peso_nascer=dados.peso_nascer,
+            apgar_1min=dados.apgar_1min,
+            apgar_5min=dados.apgar_5min,
+            rede_apoio_familiar=dados.rede_apoio_familiar,
+            acesso_servicos_saude=dados.acesso_servicos_saude,
+            ubs_referencia=dados.ubs_referencia,
             observacao=dados.observacao,
             data_registro=agora,
             data_ultima_atualizacao=agora
@@ -337,6 +356,8 @@ def list_pareceres_paciente(
                 usuario_id=p.usuario_id,
                 doutora_nome=p.usuario.nome if p.usuario else None,
                 estado=p.estado,
+                tipo_finalidade=p.tipo_finalidade,
+                unidade_saude_referencia=p.unidade_saude_referencia,
                 finalidade=p.finalidade,
                 data_emissao=p.data_emissao,
                 data_criacao=p.data_criacao,
@@ -389,6 +410,8 @@ def create_parecer_rascunho(
         data_atualizacao=agora_br,
         escola=dados.escola,
         serie=dados.serie,
+        tipo_finalidade=dados.tipo_finalidade,
+        unidade_saude_referencia=dados.unidade_saude_referencia,
         finalidade=dados.finalidade,
         historico_desenvolvimento=dados.historico_desenvolvimento,
         exame_estado_mental=dados.exame_estado_mental,
@@ -494,6 +517,8 @@ def update_parecer_rascunho(
 
     parecer.escola = dados.escola
     parecer.serie = dados.serie
+    parecer.tipo_finalidade = dados.tipo_finalidade
+    parecer.unidade_saude_referencia = dados.unidade_saude_referencia
     parecer.finalidade = dados.finalidade
     parecer.historico_desenvolvimento = dados.historico_desenvolvimento
     parecer.exame_estado_mental = dados.exame_estado_mental
@@ -552,7 +577,8 @@ def emitir_parecer(
 
     # Atualizar campos clínicos opcionais enviados na emissão, se houver
     for attr in [
-        "escola", "serie", "finalidade", "historico_desenvolvimento",
+        "escola", "serie", "tipo_finalidade", "unidade_saude_referencia",
+        "finalidade", "historico_desenvolvimento",
         "exame_estado_mental", "hipotese_diagnostica", "conduta_recomendacoes",
         "cid_classificacao", "cid_codigo", "autorizacao_responsavel_id",
         "autorizacao_responsavel_nome", "autorizacao_data", "autorizacao_forma"
@@ -642,6 +668,8 @@ def emitir_parecer(
             "data_nascimento": paciente.data_nascimento.isoformat(),
             "idade_na_emissao": idade_str,
             "sexo": paciente.sexo,
+            "cpf": paciente.cpf,
+            "cns": paciente.cns,
             "responsaveis": [
                 {
                     "id": str(r.id),
@@ -654,6 +682,8 @@ def emitir_parecer(
             ]
         },
         "documento": {
+            "tipo_finalidade": parecer.tipo_finalidade,
+            "unidade_saude_referencia": parecer.unidade_saude_referencia,
             "finalidade": parecer.finalidade,
             "escola": parecer.escola,
             "serie": parecer.serie,
@@ -670,6 +700,8 @@ def emitir_parecer(
         "autenticacao": {
             "nome_profissional": dados.nome_profissional,
             "registro_profissional": dados.registro_profissional,
+            "cns": current_user.cns,
+            "cbo": current_user.cbo,
             "crm": dados.crm,
             "rqe": dados.rqe,
             "local_emissao": dados.local_emissao,
@@ -678,7 +710,8 @@ def emitir_parecer(
         "clinica": {
             "nome": settings.CLINICA_NOME,
             "endereco": settings.CLINICA_ENDERECO,
-            "logotipo": settings.CLINICA_LOGOTIPO
+            "logotipo": settings.CLINICA_LOGOTIPO,
+            "cnes": settings.CLINICA_CNES,
         }
     }
 
@@ -702,15 +735,20 @@ def _sanitizar_nome_arquivo(nome: str) -> str:
     return nome_clean or "paciente"
 
 
-@router.get(
-    "/pacientes/{paciente_id}/pareceres/{parecer_id}/pdf",
-    summary="Download autenticado do PDF do parecer emitido (Restrito à Doutora)"
-)
-def download_parecer_pdf(
+def _gerar_nome_arquivo_base(paciente: Paciente) -> str:
+    partes = [p for p in paciente.nome_completo.strip().split() if p]
+    primeiro_nome = partes[0] if partes else "paciente"
+    ultimo_sobrenome = partes[-1] if len(partes) > 1 else ""
+    nome_sobrenome = f"{primeiro_nome}_{ultimo_sobrenome}" if ultimo_sobrenome else primeiro_nome
+    return _sanitizar_nome_arquivo(nome_sobrenome)
+
+
+def _obter_parecer_emitido_e_dados(
     paciente_id: uuid.UUID,
     parecer_id: uuid.UUID,
-    db: Session = Depends(get_db),
-    current_user: Usuario = Depends(require_role(["Doutora"]))
+    db: Session,
+    current_user: Usuario,
+    mensagem_nao_emitido: str
 ):
     paciente = db.query(Paciente).filter(Paciente.id == paciente_id).first()
     if not paciente:
@@ -732,25 +770,25 @@ def download_parecer_pdf(
     if parecer.estado != "Emitido":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="O download do PDF está disponível apenas para pareceres com estado Emitido."
+            detail=mensagem_nao_emitido
         )
 
-    # Obter dados para geração do PDF: prioriza fotografia_emissao
     if parecer.fotografia_emissao:
-        dados_pdf = parecer.fotografia_emissao
+        dados_emissao = parecer.fotografia_emissao
     else:
-        # Fallback para pareceres legados emitidos antes da fotografia
         dt_emissao = parecer.data_emissao.date() if parecer.data_emissao else get_brasilia_now().date()
         anos = dt_emissao.year - paciente.data_nascimento.year - (
             (dt_emissao.month, dt_emissao.day) < (paciente.data_nascimento.month, paciente.data_nascimento.day)
         )
-        dados_pdf = {
+        dados_emissao = {
             "paciente": {
                 "id": str(paciente.id),
                 "nome_completo": paciente.nome_completo,
                 "data_nascimento": paciente.data_nascimento.isoformat(),
                 "idade_na_emissao": f"{anos} anos",
                 "sexo": paciente.sexo,
+                "cpf": paciente.cpf,
+                "cns": paciente.cns,
                 "responsaveis": [
                     {
                         "nome_completo": r.nome_completo,
@@ -763,6 +801,8 @@ def download_parecer_pdf(
             },
             "documento": {
                 "corpo_texto": parecer.corpo_texto,
+                "tipo_finalidade": parecer.tipo_finalidade,
+                "unidade_saude_referencia": parecer.unidade_saude_referencia,
                 "finalidade": parecer.finalidade or "Parecer Conclusivo Fonoaudiológico",
                 "escola": parecer.escola,
                 "serie": parecer.serie,
@@ -776,27 +816,130 @@ def download_parecer_pdf(
             "autenticacao": {
                 "nome_profissional": parecer.usuario.nome if parecer.usuario else current_user.nome,
                 "registro_profissional": "CRFa",
+                "cns": parecer.usuario.cns if parecer.usuario else current_user.cns,
+                "cbo": parecer.usuario.cbo if parecer.usuario else current_user.cbo,
                 "local_emissao": "São Paulo - SP",
                 "data_emissao": (parecer.data_emissao or get_brasilia_now().replace(tzinfo=None)).isoformat()
             },
             "clinica": {
                 "nome": settings.CLINICA_NOME,
                 "endereco": settings.CLINICA_ENDERECO,
-                "logotipo": settings.CLINICA_LOGOTIPO
+                "logotipo": settings.CLINICA_LOGOTIPO,
+                "cnes": settings.CLINICA_CNES,
             }
         }
 
+    return paciente, parecer, dados_emissao
+
+
+def _registrar_auditoria_exportacao(
+    db: Session,
+    current_user: Usuario,
+    paciente_id: uuid.UUID,
+    parecer_id: uuid.UUID,
+    formato: str,
+    dados_emissao: dict,
+) -> None:
+    """Registra log de auditoria da exportação sem armazenar texto clínico sensível."""
+    documento = dados_emissao.get("documento") or {}
+    clinica = dados_emissao.get("clinica") or {}
+    auditoria = AuditoriaExportacao(
+        usuario_id=current_user.id,
+        paciente_id=paciente_id,
+        parecer_id=parecer_id,
+        formato=formato,
+        perfil_usuario=current_user.role,
+        data_exportacao=get_brasilia_now().replace(tzinfo=None),
+        detalhes={
+            "cnes_presente": bool(clinica.get("cnes")),
+            "cid_incluido": bool(documento.get("cid_codigo")),
+            "tipo_finalidade": documento.get("tipo_finalidade"),
+        },
+    )
+    db.add(auditoria)
+    db.commit()
+
+
+@router.get(
+    "/pacientes/{paciente_id}/pareceres/{parecer_id}/pdf",
+    summary="Download autenticado do PDF do parecer emitido (Restrito à Doutora)"
+)
+def download_parecer_pdf(
+    paciente_id: uuid.UUID,
+    parecer_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_role(["Doutora"]))
+):
+    paciente, parecer, dados_pdf = _obter_parecer_emitido_e_dados(
+        paciente_id=paciente_id,
+        parecer_id=parecer_id,
+        db=db,
+        current_user=current_user,
+        mensagem_nao_emitido="O download do PDF está disponível apenas para pareceres com estado Emitido.",
+    )
+
     pdf_bytes = gerar_pdf_parecer(dados_pdf)
-    partes = [p for p in paciente.nome_completo.strip().split() if p]
-    primeiro_nome = partes[0] if partes else "paciente"
-    ultimo_sobrenome = partes[-1] if len(partes) > 1 else ""
-    nome_sobrenome = f"{primeiro_nome}_{ultimo_sobrenome}" if ultimo_sobrenome else primeiro_nome
-    safe_name = _sanitizar_nome_arquivo(nome_sobrenome)
-    filename = f"{safe_name}.pdf"
+    _registrar_auditoria_exportacao(
+        db=db,
+        current_user=current_user,
+        paciente_id=paciente.id,
+        parecer_id=parecer.id,
+        formato="PDF",
+        dados_emissao=dados_pdf,
+    )
+    filename = f"{_gerar_nome_arquivo_base(paciente)}.pdf"
 
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-cache, no-store, must-revalidate, private",
+            "Pragma": "no-cache",
+            "Expires": "0"
+        }
+    )
+
+
+@router.get(
+    "/pacientes/{paciente_id}/pareceres/{parecer_id}/fhir",
+    summary="Exportação autenticada do parecer emitido no padrão HL7 FHIR R4 (Restrito à Doutora)"
+)
+def export_parecer_fhir(
+    paciente_id: uuid.UUID,
+    parecer_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(require_role(["Doutora"]))
+):
+    paciente, parecer, dados_emissao = _obter_parecer_emitido_e_dados(
+        paciente_id=paciente_id,
+        parecer_id=parecer_id,
+        db=db,
+        current_user=current_user,
+        mensagem_nao_emitido="A exportação HL7 FHIR R4 está disponível apenas para pareceres com estado Emitido.",
+    )
+
+    try:
+        bundle = gerar_bundle_fhir_parecer(str(parecer.id), dados_emissao)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc)
+        )
+
+    _registrar_auditoria_exportacao(
+        db=db,
+        current_user=current_user,
+        paciente_id=paciente.id,
+        parecer_id=parecer.id,
+        formato="FHIR_R4",
+        dados_emissao=dados_emissao,
+    )
+    filename = f"{_gerar_nome_arquivo_base(paciente)}.fhir.json"
+
+    return Response(
+        content=json.dumps(bundle, ensure_ascii=False, indent=2),
+        media_type="application/fhir+json",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-cache, no-store, must-revalidate, private",

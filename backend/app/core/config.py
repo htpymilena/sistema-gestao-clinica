@@ -1,6 +1,7 @@
 from typing import List, Union
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import computed_field, AnyHttpUrl, field_validator
+from app.core.validators import validate_cnes, format_cnes
 
 
 class Settings(BaseSettings):
@@ -45,10 +46,23 @@ class Settings(BaseSettings):
     FIRST_SUPERUSER_EMAIL: str = "admin@clinica.com.br"
     FIRST_SUPERUSER_PASSWORD: str = "Admin@123456"
 
-    # Configurações Oficiais da Clínica (Opcionais para cabeçalho do Parecer Conclusivo)
+    # Configurações Oficiais da Clínica (Opcionais para cabeçalho do Parecer Conclusivo e FHIR)
     CLINICA_NOME: Union[str, None] = None
     CLINICA_ENDERECO: Union[str, None] = None
     CLINICA_LOGOTIPO: Union[str, None] = None
+    CLINICA_CNES: Union[str, None] = None
+
+    @field_validator("CLINICA_CNES", mode="before")
+    @classmethod
+    def validate_clinica_cnes(cls, v: Union[str, None]) -> Union[str, None]:
+        if v is None:
+            return None
+        s = str(v).strip()
+        if not s:
+            return None
+        if not validate_cnes(s):
+            raise ValueError("CLINICA_CNES inválido. Deve conter exatamente 7 dígitos numéricos.")
+        return format_cnes(s)
 
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = [

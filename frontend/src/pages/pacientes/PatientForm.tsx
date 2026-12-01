@@ -22,7 +22,7 @@ import {
 import { Panel } from '../../components/ui/Panel';
 import { Button, ButtonGroup } from '../../components/ui/Button';
 import { CityCombobox } from '../../components/ui/CityCombobox';
-import { maskCPF, maskCEP, maskPhone } from '../../utils/masks';
+import { maskCPF, maskCNS, maskCEP, maskPhone } from '../../utils/masks';
 
 export const ESTADOS_BRASIL = [
   { sigla: 'AC', nome: 'Acre' },
@@ -73,6 +73,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   const [nomeCompleto, setNomeCompleto] = useState<string>('');
   const [dataNascimento, setDataNascimento] = useState<string>('');
   const [sexo, setSexo] = useState<string>('Masculino');
+  const [cpfPaciente, setCpfPaciente] = useState<string>('');
+  const [cnsPaciente, setCnsPaciente] = useState<string>('');
 
   // Estado do endereço
   const [tituloLocal, setTituloLocal] = useState<string>('Residência');
@@ -110,6 +112,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         setNomeCompleto(data.nome_completo);
         setDataNascimento(data.data_nascimento);
         setSexo(data.sexo);
+        setCpfPaciente(data.cpf ? maskCPF(data.cpf) : '');
+        setCnsPaciente(data.cns ? maskCNS(data.cns) : '');
 
         if (data.enderecos && data.enderecos.length > 0) {
           const end = data.enderecos[0];
@@ -249,6 +253,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           nome_completo: nomeCompleto.trim(),
           data_nascimento: dataNascimento,
           sexo,
+          cpf: cpfPaciente.trim() || null,
+          cns: cnsPaciente.trim() || null,
           enderecos: [enderecoPayload],
           responsaveis: responsaveisPayload,
         };
@@ -259,6 +265,8 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           nome_completo: nomeCompleto.trim(),
           data_nascimento: dataNascimento,
           sexo,
+          cpf: cpfPaciente.trim() || null,
+          cns: cnsPaciente.trim() || null,
           endereco: enderecoPayload,
           responsaveis: responsaveisPayload,
         };
@@ -377,6 +385,36 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                   <option value="Feminino">Feminino</option>
                   <option value="Outro">Outro</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                  CPF do Paciente <span className="text-[#465A78] text-[12px] font-normal">(Opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  disabled={readOnly}
+                  placeholder="000.000.000-00"
+                  maxLength={14}
+                  value={cpfPaciente}
+                  onChange={(e) => setCpfPaciente(maskCPF(e.target.value))}
+                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                  CNS — Cartão Nacional de Saúde <span className="text-[#465A78] text-[12px] font-normal">(Opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  disabled={readOnly}
+                  placeholder="000 0000 0000 0000"
+                  maxLength={18}
+                  value={cnsPaciente}
+                  onChange={(e) => setCnsPaciente(maskCNS(e.target.value))}
+                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                />
               </div>
             </div>
           </Panel>

@@ -9,6 +9,8 @@ export interface User {
   email: string;
   role: UserRole;
   status: boolean;
+  cns?: string | null;
+  cbo?: string | null;
   data_criacao: string;
 }
 

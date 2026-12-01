@@ -13,6 +13,13 @@ export interface AnamneseData {
   sensibilidade_etiquetas?: string;
   historico_familiar?: string;
   adesao_regras?: string;
+  idade_gestacional?: number | null;
+  peso_nascer?: number | null;
+  apgar_1min?: number | null;
+  apgar_5min?: number | null;
+  rede_apoio_familiar?: string | null;
+  acesso_servicos_saude?: string | null;
+  ubs_referencia?: string | null;
   observacao?: string;
   data_registro?: string;
   data_ultima_atualizacao?: string;
@@ -42,6 +49,8 @@ export interface ProntuarioPaciente {
   nome: string;
   data_nascimento: string;
   sexo?: string | null;
+  cpf?: string | null;
+  cns?: string | null;
   status: boolean;
   anamnese?: AnamneseData | null;
   sessoes: SessaoProntuario[];
