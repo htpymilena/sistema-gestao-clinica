@@ -9,11 +9,3 @@ api_router.include_router(sessoes.router, prefix="/sessoes", tags=["Sessões"])
 api_router.include_router(bloqueios.router, prefix="/bloqueios", tags=["Bloqueios de Horário"])
 api_router.include_router(pacientes.router, prefix="/pacientes", tags=["Pacientes"])
 api_router.include_router(clinico.router, prefix="/clinico", tags=["Módulo Clínico (Restrito)"])
-
-
-@api_router.get("/health", tags=["Health"])
-def ping():
-    return {
-        "status": "ok",
-        "message": "API REST do Sistema Clínico operacional"
-    }
