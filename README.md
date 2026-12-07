@@ -376,7 +376,14 @@ O cabeçalho do PDF reflete os dados institucionais oficiais fornecidos no arqui
 ## 🧪 Execução dos Testes Automatizados
 
 ### Back-end (Pytest)
-Para rodar a suíte de testes unitários e de integração da API:
+Os testes automatizados ficam centralizados em `backend/tests/`. Para rodar a suíte de testes unitários e de integração da API:
+
+**Via Docker Compose (com os contêineres em execução):**
+```bash
+docker compose exec backend pytest
+```
+
+**Ou diretamente em ambiente local:**
 ```bash
 cd backend
 pytest -v

@@ -20,6 +20,9 @@ __pycache__/
 venv/
 env/
 .pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
 
 # Frontend / Node
 node_modules/
