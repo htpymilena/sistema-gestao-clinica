@@ -2,14 +2,6 @@
 
 Aplicação web desenvolvida exclusivamente para desktop/notebooks, focada na centralização do atendimento clínico fonoaudiológico infantil, gestão de acessos e prontuários com proteção rigorosa de dados de pacientes (LGPD).
 
-Este repositório contempla as implementações das seguintes atividades:
-- **ATV-004:** Configuração da base do projeto com API REST (FastAPI) e aplicação web (React + Vite + TypeScript), orquestrados via Docker Compose.
-- **ATV-005:** Modelagem relacional no PostgreSQL com UUIDs, criptografia de senhas com bcrypt, autenticação segura via JWT, controle de acesso baseado em papéis (RBAC - Administração, Secretária e Doutora), pré-cadastro (seed) do usuário administrador e telas de Login e CRUD de Usuários.
-- **ATV-006:** Gestão completa de Pacientes, Endereços e Responsáveis Legais com validação estrita de CPF, proteção a duplicidades, exclusão lógica (*soft-delete*) e auditoria.
-- **ATV-007:** Módulo de Agenda Clínica com marcação de sessões (acolhimento e continuidade), gestão de bloqueios de agenda por profissional, prevenção contra conflitos de horários e regras estritas de perfil (acesso exclusivo de Secretária e Doutora, bloqueando o acesso de Administradores a dados clínicos).
-- **ATV-008:** Prontuário Eletrônico Infantil, Anamnese Clínica com 8 critérios estruturados e campo livre de observação, Registro de Evoluções Clínicas por Sessão Realizada (tipos 'Avaliativa' e 'Interventiva'), histórico cronológico decrescente e proteção de sigilo médico/clínico (restrição estrita à Doutora).
-- **ATV-009:** Módulo Clínico de Pareceres Conclusivos com estruturação em 6 partes, salvamento como rascunho, emissão definitiva com conferência, controle estrito de sigilo (exclusivo Doutora) e geração de laudos em PDF via ReportLab.
-
 ---
 
 ## 🛠️ Tecnologias Utilizadas
