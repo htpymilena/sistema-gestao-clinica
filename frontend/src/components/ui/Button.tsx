@@ -18,11 +18,11 @@ export const Button: React.FC<ButtonProps> = ({
   className = '',
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center justify-center font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] focus:ring-offset-1 disabled:opacity-60 disabled:cursor-not-allowed';
-  
+  const baseStyles = 'inline-flex items-center justify-center font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer';
+
   const sizeStyles = {
-    default: 'h-[44px] px-4 text-[15px] rounded-lg',
-    sm: 'h-[40px] px-3 text-[13px] rounded-md',
+    default: 'min-h-[44px] py-2 px-4 text-[15px] rounded-lg',
+    sm: 'min-h-[40px] py-1.5 px-3 text-[13px] rounded-md',
   };
 
   const variantStyles = {
@@ -35,13 +35,14 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <button
       disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       className={`${baseStyles} ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
       {...props}
     >
       {isLoading ? (
         <>
-          <Loader2 className="w-4 h-4 mr-2 animate-spin text-current" />
-          {loadingText || 'Salvando…'}
+          <Loader2 className="w-4 h-4 mr-2 animate-spin text-current shrink-0" aria-hidden="true" />
+          <span>{loadingText || 'Salvando…'}</span>
         </>
       ) : (
         children
@@ -55,7 +56,7 @@ export const ButtonGroup: React.FC<{ children: React.ReactNode; className?: stri
   className = '',
 }) => {
   return (
-    <div className={`inline-flex rounded-lg shadow-sm border border-[#C5D3E6] overflow-hidden ${className}`}>
+    <div className={`a11y-btn-group inline-flex flex-wrap rounded-lg shadow-sm border border-[#C5D3E6] overflow-hidden ${className}`}>
       {React.Children.map(children, (child) => {
         if (!React.isValidElement<ButtonProps>(child)) return child;
         return React.cloneElement(child, {

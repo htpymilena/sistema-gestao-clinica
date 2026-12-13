@@ -14,6 +14,7 @@ import {
   Sparkles,
   ClipboardList,
   History,
+  X,
 } from 'lucide-react';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Panel } from '../components/ui/Panel';
@@ -30,6 +31,8 @@ import {
   type TipoEvolucao,
 } from '../api/clinico';
 import { fetchPacientesList, type PacienteListItem } from '../api/pacientes';
+import { useAccessibility } from '../hooks/useAccessibility';
+import { useIsCompactViewport } from '../hooks/useIsCompactViewport';
 import { formatDateBR, formatDateTimeBR, calculateAge } from '../utils/masks';
 
 export interface ProntuarioProps {
@@ -45,6 +48,10 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
   onNavigate,
   onOpenParecer,
 }) => {
+  const { preferences } = useAccessibility();
+  const isCompactViewport = useIsCompactViewport(1023);
+  const isStackedScale = preferences.fontScale >= 150 || isCompactViewport;
+  const isSingleColForm = preferences.fontScale >= 200 || isCompactViewport;
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(initialPatientId);
   const [activeTab, setActiveTab] = useState<'anamnese' | 'sessoes'>(
     initialSessionId ? 'sessoes' : 'anamnese'
@@ -264,39 +271,40 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
 
               {/* Barra de Busca */}
               <div className="relative">
-                <Search className="w-4 h-4 text-[#8C9BAE] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#465A78] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
                   type="text"
+                  aria-label="Buscar paciente por nome"
                   placeholder="Buscar paciente por nome..."
                   value={buscaPaciente}
                   onChange={(e) => setBuscaPaciente(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-[#C5D3E6] rounded-lg text-[14px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE]"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-white border border-[#C5D3E6] rounded-lg text-[14px] text-[#1B2A41]"
                 />
               </div>
 
               {/* Lista de Pacientes */}
               {loadingPacientes ? (
-                <div className="py-12 text-center text-[#465A78]">
-                  <div className="w-8 h-8 border-4 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                <div role="status" aria-live="polite" className="py-12 text-center text-[#465A78]">
+                  <div className="w-8 h-8 border-4 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mx-auto mb-3" aria-hidden="true"></div>
                   <p className="text-[14px]">Carregando pacientes…</p>
                 </div>
               ) : pacientesList.length === 0 ? (
                 <div className="py-10 text-center bg-white rounded-lg border border-[#C5D3E6]/60 p-6 space-y-2">
-                  <User className="w-10 h-10 text-[#A9BDD8] mx-auto" />
+                  <User className="w-10 h-10 text-[#465A78] mx-auto" aria-hidden="true" />
                   <p className="text-[15px] font-semibold text-[#1B2A41]">Nenhum paciente encontrado</p>
                   <p className="text-[13px] text-[#465A78]">Verifique o termo pesquisado ou cadastre um novo paciente.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[420px] overflow-y-auto pr-1">
+                <div className={`grid grid-cols-1 ${isStackedScale ? '' : 'md:grid-cols-2'} gap-3 max-h-[420px] overflow-y-auto pr-1`}>
                   {pacientesList.map((p) => {
                     const idade = calculateAge(p.data_nascimento);
                     return (
                       <div
                         key={p.id}
-                        className="bg-white p-4 rounded-lg border border-[#C5D3E6] hover:border-[#2B5FAE] transition-all flex items-center justify-between shadow-sm"
+                        className="bg-white p-4 rounded-lg border border-[#C5D3E6] hover:border-[#2B5FAE] transition-all flex flex-wrap items-center justify-between gap-3 shadow-sm"
                       >
-                        <div className="space-y-1">
-                          <h3 className="font-semibold text-[15px] text-[#1F4687]">{p.nome_completo}</h3>
+                        <div className="space-y-1 min-w-0">
+                          <h3 className="font-semibold text-[15px] text-[#1F4687] break-words">{p.nome_completo}</h3>
                           <p className="text-[12px] text-[#465A78]">
                             Nascimento: {formatDateBR(p.data_nascimento)} {idade ? `(${idade})` : ''} · {p.sexo}
                           </p>
@@ -305,9 +313,10 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                           variant="primary"
                           size="sm"
                           onClick={() => setSelectedPatientId(p.id)}
+                          aria-label={`Abrir prontuário de ${p.nome_completo}`}
                           className="shrink-0"
                         >
-                          <ClipboardList className="w-4 h-4 mr-1.5" />
+                          <ClipboardList className="w-4 h-4 mr-1.5" aria-hidden="true" />
                           Abrir Prontuário
                         </Button>
                       </div>
@@ -330,8 +339,8 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
         activeSection="prontuario"
         onNavigate={onNavigate}
       >
-        <div className="py-24 text-center text-[#465A78]">
-          <div className="w-10 h-10 border-4 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+        <div role="status" aria-live="polite" className="py-24 text-center text-[#465A78]">
+          <div className="w-10 h-10 border-4 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mx-auto mb-4" aria-hidden="true"></div>
           <p className="text-[15px] font-medium">Carregando prontuário clínico…</p>
         </div>
       </AppLayout>
@@ -348,16 +357,16 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
     >
       <div className="space-y-6 max-w-5xl mx-auto">
         {/* Cabeçalho do Paciente */}
-        <div className="bg-[#1E3A66] text-white p-5 rounded-xl shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="a11y-dark-surface bg-[#1E3A66] text-white p-5 rounded-xl shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center space-x-4">
-            <div className="w-12 h-12 rounded-full bg-[#2B5FAE] flex items-center justify-center text-white font-bold text-[18px] shadow-inner">
+            <div className="w-12 h-12 rounded-full bg-[#2B5FAE] flex items-center justify-center text-white font-bold text-[18px] shadow-inner shrink-0" aria-hidden="true">
               {prontuario?.nome ? prontuario.nome.slice(0, 2).toUpperCase() : <User className="w-6 h-6" />}
             </div>
             <div>
-              <div className="flex items-center space-x-2">
-                <h1 className="text-[20px] font-bold text-white tracking-wide">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[20px] font-bold text-white tracking-wide">
                   {prontuario?.nome || 'Carregando…'}
-                </h1>
+                </h2>
                 <Badge variant={prontuario?.status ? 'ativo' : 'inativo'}>
                   {prontuario?.status ? 'Ativo' : 'Inativo'}
                 </Badge>
@@ -372,7 +381,7 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 self-start md:self-auto">
+          <div className="flex items-center flex-wrap gap-2 self-start md:self-auto">
             {onOpenParecer && selectedPatientId && (
               <Button
                 variant="secondary"
@@ -380,7 +389,7 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                 onClick={() => onOpenParecer(selectedPatientId)}
                 className="bg-[#D6E4F7] text-[#1F4687] hover:bg-white"
               >
-                <FileText className="w-4 h-4 mr-1.5" />
+                <FileText className="w-4 h-4 mr-1.5" aria-hidden="true" />
                 Pareceres
               </Button>
             )}
@@ -393,7 +402,7 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
               }}
               className="bg-[#D6E4F7] text-[#1F4687] hover:bg-white"
             >
-              <ArrowLeft className="w-4 h-4 mr-1.5" />
+              <ArrowLeft className="w-4 h-4 mr-1.5" aria-hidden="true" />
               Trocar Paciente
             </Button>
           </div>
@@ -401,24 +410,54 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
 
         {/* Notificações e Feedback */}
         {error && (
-          <div className="p-4 bg-[#FBEAE8] border border-[#F5C2BC] rounded-lg text-[#C93B2B] text-[14px] flex items-center space-x-2">
-            <AlertCircle className="w-5 h-5 shrink-0" />
-            <span>{error}</span>
+          <div
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+            className="a11y-alert-error p-4 bg-[#FBEAE8] border border-[#F5C2BC] rounded-lg text-[#C93B2B] text-[14px] flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center space-x-2 min-w-0">
+              <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              aria-label="Fechar mensagem de erro"
+              className="p-1 rounded hover:opacity-75 shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
         )}
 
         {successMsg && (
-          <div className="p-4 bg-[#D5EBE3] border border-[#9CCBB9] rounded-lg text-[#1F5E4B] text-[14px] flex items-center space-x-2">
-            <CheckCircle2 className="w-5 h-5 shrink-0" />
-            <span>{successMsg}</span>
+          <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="a11y-alert-success p-4 bg-[#D5EBE3] border border-[#9CCBB9] rounded-lg text-[#1F5E4B] text-[14px] flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center space-x-2 min-w-0">
+              <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span>{successMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSuccessMsg(null)}
+              aria-label="Fechar mensagem de confirmação"
+              className="p-1 rounded hover:opacity-75 shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
         )}
 
         {/* Alerta de Sessão Ativa vinda da Agenda */}
         {initialSessionId && (
-          <div className="p-3.5 bg-[#D6E4F7]/80 border border-[#2B5FAE] rounded-lg flex items-center justify-between text-[#1F4687] text-[13px]">
+          <div role="status" className="a11y-alert-info p-3.5 bg-[#D6E4F7]/80 border border-[#2B5FAE] rounded-lg flex items-center justify-between text-[#1F4687] text-[13px]">
             <div className="flex items-center space-x-2">
-              <Activity className="w-4 h-4 text-[#2B5FAE] shrink-0" />
+              <Activity className="w-4 h-4 text-[#2B5FAE] shrink-0" aria-hidden="true" />
               <span>
                 Você abriu este prontuário a partir de uma sessão na Agenda. Verifique as abas abaixo para atualizar a Anamnese ou registrar a Evolução Clínica.
               </span>
@@ -427,34 +466,45 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
         )}
 
         {/* Navegação por Abas */}
-        <div className="flex border-b border-[#C5D3E6] space-x-2">
+        <div role="tablist" aria-label="Seções do prontuário" className="flex flex-wrap border-b border-[#C5D3E6] gap-2">
           <button
+            type="button"
+            id="tab-anamnese"
+            role="tab"
+            aria-selected={activeTab === 'anamnese'}
+            aria-controls="panel-anamnese"
             onClick={() => setActiveTab('anamnese')}
-            className={`px-5 py-3 font-semibold text-[14px] border-b-2 flex items-center space-x-2 transition-all ${
+            className={`px-5 py-3 font-semibold text-[14px] border-b-2 flex items-center space-x-2 transition-all cursor-pointer ${
               activeTab === 'anamnese'
                 ? 'border-[#2B5FAE] text-[#1F4687] bg-[#DDE8F6]/40'
                 : 'border-transparent text-[#465A78] hover:text-[#1F4687]'
             }`}
           >
-            <FileText className="w-4 h-4" />
+            <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Anamnese Clínica</span>
           </button>
 
           <button
+            type="button"
+            id="tab-sessoes"
+            role="tab"
+            aria-selected={activeTab === 'sessoes'}
+            aria-controls="panel-sessoes"
             onClick={() => setActiveTab('sessoes')}
-            className={`px-5 py-3 font-semibold text-[14px] border-b-2 flex items-center space-x-2 transition-all ${
+            className={`px-5 py-3 font-semibold text-[14px] border-b-2 flex items-center space-x-2 transition-all cursor-pointer ${
               activeTab === 'sessoes'
                 ? 'border-[#2B5FAE] text-[#1F4687] bg-[#DDE8F6]/40'
                 : 'border-transparent text-[#465A78] hover:text-[#1F4687]'
             }`}
           >
-            <History className="w-4 h-4" />
+            <History className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Sessões & Evoluções ({prontuario?.sessoes?.length || 0})</span>
           </button>
         </div>
 
         {/* Conteúdo: ABA 1 - ANAMNESE */}
         {activeTab === 'anamnese' && (
+          <div id="panel-anamnese" role="tabpanel" aria-labelledby="tab-anamnese">
           <Panel
             title="Registro de Anamnese Clínica (RF07)"
             headerActions={
@@ -467,124 +517,132 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
           >
             <form onSubmit={handleSaveAnamnese} className="space-y-5">
               {!prontuario?.anamnese && (
-                <div className="p-3.5 bg-[#F1F5FB] border border-[#C5D3E6] rounded-lg text-[13px] text-[#465A78] flex items-center space-x-2">
-                  <Sparkles className="w-4 h-4 text-[#2B5FAE] shrink-0" />
+                <div className="a11y-alert-info p-3.5 bg-[#F1F5FB] border border-[#C5D3E6] rounded-lg text-[13px] text-[#465A78] flex items-center space-x-2">
+                  <Sparkles className="w-4 h-4 text-[#2B5FAE] shrink-0" aria-hidden="true" />
                   <span>
                     Nenhuma anamnese registrada para esta criança. Preencha os campos abaixo e salve para criar o registro clínico inicial.
                   </span>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className={`grid ${isSingleColForm ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} gap-4`}>
                 {/* 1. Escolaridade */}
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                  <label htmlFor="anam-escolaridade" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                     1. Escolaridade e Instituição
                   </label>
                   <textarea
+                    id="anam-escolaridade"
                     rows={2}
                     value={anamneseForm.escolaridade || ''}
                     onChange={(e) => setAnamneseForm({ ...anamneseForm, escolaridade: e.target.value })}
-                    placeholder="Ex: Educação Infantil II, período matutino na Escola Municipal..."
-                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    placeholder="Ex: Educação Infantil II, período matutino..."
+                    className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                   />
                 </div>
 
                 {/* 2. Tipo de Parto */}
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                  <label htmlFor="anam-tipo-parto" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                     2. Tipo de Parto e Gestação
                   </label>
                   <textarea
+                    id="anam-tipo-parto"
                     rows={2}
                     value={anamneseForm.tipo_parto || ''}
                     onChange={(e) => setAnamneseForm({ ...anamneseForm, tipo_parto: e.target.value })}
-                    placeholder="Ex: Parto cesárea com 38 semanas, sem necessidade de UTI neonatal..."
-                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    placeholder="Ex: Parto cesárea com 38 semanas..."
+                    className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                   />
                 </div>
 
                 {/* 3. Intercorrências */}
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                  <label htmlFor="anam-intercorrencias" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                     3. Intercorrências Médicas e Perinatais
                   </label>
                   <textarea
+                    id="anam-intercorrencias"
                     rows={2}
                     value={anamneseForm.intercorrencias || ''}
                     onChange={(e) => setAnamneseForm({ ...anamneseForm, intercorrencias: e.target.value })}
                     placeholder="Ex: Episódios de otite de repetição aos 2 anos, refluxo..."
-                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                   />
                 </div>
 
                 {/* 4. Seletividade Alimentar */}
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                  <label htmlFor="anam-seletividade" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                     4. Seletividade Alimentar e Mastigação
                   </label>
                   <textarea
+                    id="anam-seletividade"
                     rows={2}
                     value={anamneseForm.seletividade_alimentar || ''}
                     onChange={(e) => setAnamneseForm({ ...anamneseForm, seletividade_alimentar: e.target.value })}
-                    placeholder="Ex: Rejeição a texturas pastosas, preferência por alimentos crocantes..."
-                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    placeholder="Ex: Rejeição a texturas pastosas..."
+                    className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                   />
                 </div>
 
                 {/* 5. Dificuldade com Rotina */}
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                  <label htmlFor="anam-rotina" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                     5. Adaptação à Rotina e Transições
                   </label>
                   <textarea
+                    id="anam-rotina"
                     rows={2}
                     value={anamneseForm.dificuldade_rotina || ''}
                     onChange={(e) => setAnamneseForm({ ...anamneseForm, dificuldade_rotina: e.target.value })}
-                    placeholder="Ex: Desorganização em mudanças repentinas de ambiente, apego a rituais..."
-                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    placeholder="Ex: Desorganização em mudanças de ambiente..."
+                    className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                   />
                 </div>
 
                 {/* 6. Sensibilidade a Etiquetas */}
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                  <label htmlFor="anam-sensibilidade" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                     6. Sensibilidade Tátil / Etiquetas / Sons
                   </label>
                   <textarea
+                    id="anam-sensibilidade"
                     rows={2}
                     value={anamneseForm.sensibilidade_etiquetas || ''}
                     onChange={(e) => setAnamneseForm({ ...anamneseForm, sensibilidade_etiquetas: e.target.value })}
-                    placeholder="Ex: Intolerância a etiquetas de roupas, incômodo com liquidificador..."
-                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    placeholder="Ex: Intolerância a etiquetas de roupas..."
+                    className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                   />
                 </div>
 
                 {/* 7. Histórico Familiar */}
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                  <label htmlFor="anam-historico" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                     7. Histórico Familiar de Fala e Linguagem
                   </label>
                   <textarea
+                    id="anam-historico"
                     rows={2}
                     value={anamneseForm.historico_familiar || ''}
                     onChange={(e) => setAnamneseForm({ ...anamneseForm, historico_familiar: e.target.value })}
-                    placeholder="Ex: Tio paterno iniciou fala tardia após 3 anos de idade..."
-                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    placeholder="Ex: Familiar iniciou fala tardia após 3 anos..."
+                    className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                   />
                 </div>
 
                 {/* 8. Adesão a Regras */}
                 <div>
-                  <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                  <label htmlFor="anam-regras" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                     8. Compreensão e Adesão a Regras
                   </label>
                   <textarea
+                    id="anam-regras"
                     rows={2}
                     value={anamneseForm.adesao_regras || ''}
                     onChange={(e) => setAnamneseForm({ ...anamneseForm, adesao_regras: e.target.value })}
-                    placeholder="Ex: Compreende comandos simples, necessita de pistas visuais para atividades..."
-                    className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                    placeholder="Ex: Compreende comandos simples..."
+                    className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                   />
                 </div>
               </div>
@@ -594,12 +652,13 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                 <div className="text-[13px] font-semibold text-[#1F4687] uppercase tracking-wide">
                   Dados Perinatais — Referência SINASC (Opcional)
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className={`grid ${isSingleColForm ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'} gap-4`}>
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    <label htmlFor="anam-idade-gestacional" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                       Idade Gestacional (semanas)
                     </label>
                     <input
+                      id="anam-idade-gestacional"
                       type="number"
                       min={20}
                       max={45}
@@ -611,15 +670,17 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                           idade_gestacional: e.target.value === '' ? null : Number(e.target.value),
                         })
                       }
-                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                      className="w-full min-h-[44px] py-2 px-3 bg-[#F1F5FB] border border-[#6B84A6] rounded-lg text-[15px] text-[#1B2A41]"
                     />
+                    <p className="text-[12px] text-[#465A78] mt-1">Valor esperado: 20 a 45 semanas.</p>
                   </div>
 
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    <label htmlFor="anam-peso-nascer" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                       Peso ao Nascer (gramas)
                     </label>
                     <input
+                      id="anam-peso-nascer"
                       type="number"
                       min={200}
                       max={8000}
@@ -631,15 +692,17 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                           peso_nascer: e.target.value === '' ? null : Number(e.target.value),
                         })
                       }
-                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                      className="w-full min-h-[44px] py-2 px-3 bg-[#F1F5FB] border border-[#6B84A6] rounded-lg text-[15px] text-[#1B2A41]"
                     />
+                    <p className="text-[12px] text-[#465A78] mt-1">Informe em gramas (200 a 8000 g).</p>
                   </div>
 
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    <label htmlFor="anam-apgar-1" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                       Apgar 1º minuto (0 a 10)
                     </label>
                     <input
+                      id="anam-apgar-1"
                       type="number"
                       min={0}
                       max={10}
@@ -651,15 +714,16 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                           apgar_1min: e.target.value === '' ? null : Number(e.target.value),
                         })
                       }
-                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                      className="w-full min-h-[44px] py-2 px-3 bg-[#F1F5FB] border border-[#6B84A6] rounded-lg text-[15px] text-[#1B2A41]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    <label htmlFor="anam-apgar-5" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                       Apgar 5º minuto (0 a 10)
                     </label>
                     <input
+                      id="anam-apgar-5"
                       type="number"
                       min={0}
                       max={10}
@@ -671,7 +735,7 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                           apgar_5min: e.target.value === '' ? null : Number(e.target.value),
                         })
                       }
-                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                      className="w-full min-h-[44px] py-2 px-3 bg-[#F1F5FB] border border-[#6B84A6] rounded-lg text-[15px] text-[#1B2A41]"
                     />
                   </div>
                 </div>
@@ -682,43 +746,46 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                 <div className="text-[13px] font-semibold text-[#1F4687] uppercase tracking-wide">
                   Contexto Social e Rede de Cuidado — Determinantes Sociais da Saúde (Opcional)
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2">
-                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                <div className={`grid ${isSingleColForm ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} gap-4`}>
+                  <div className={isSingleColForm ? '' : 'md:col-span-2'}>
+                    <label htmlFor="anam-ubs" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                       UBS / Unidade de APS de Referência
                     </label>
                     <input
+                      id="anam-ubs"
                       type="text"
                       value={anamneseForm.ubs_referencia || ''}
                       onChange={(e) => setAnamneseForm({ ...anamneseForm, ubs_referencia: e.target.value })}
                       placeholder="Ex: UBS Jardim São Paulo"
-                      className="w-full h-[44px] px-3 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                      className="w-full min-h-[44px] py-2 px-3 bg-[#F1F5FB] border border-[#6B84A6] rounded-lg text-[15px] text-[#1B2A41]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    <label htmlFor="anam-rede-apoio" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                       Rede de Apoio Familiar
                     </label>
                     <textarea
+                      id="anam-rede-apoio"
                       rows={2}
                       value={anamneseForm.rede_apoio_familiar || ''}
                       onChange={(e) => setAnamneseForm({ ...anamneseForm, rede_apoio_familiar: e.target.value })}
                       placeholder="Ex: Cuidado compartilhado entre mãe, pai e avó materna..."
-                      className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                      className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                    <label htmlFor="anam-acesso-servicos" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                       Acesso aos Serviços de Saúde
                     </label>
                     <textarea
+                      id="anam-acesso-servicos"
                       rows={2}
                       value={anamneseForm.acesso_servicos_saude || ''}
                       onChange={(e) => setAnamneseForm({ ...anamneseForm, acesso_servicos_saude: e.target.value })}
-                      placeholder="Ex: Acompanhamento pediátrico regular na UBS e transporte municipal..."
-                      className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                      placeholder="Ex: Acompanhamento pediátrico regular na UBS..."
+                      className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                     />
                   </div>
                 </div>
@@ -726,19 +793,20 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
 
               {/* Observações Complementares */}
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                <label htmlFor="anam-observacao" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
                   Observações Clínicas Adicionais (Texto Livre)
                 </label>
                 <textarea
+                  id="anam-observacao"
                   rows={3}
                   value={anamneseForm.observacao || ''}
                   onChange={(e) => setAnamneseForm({ ...anamneseForm, observacao: e.target.value })}
-                  placeholder="Anotações gerais, expectativas dos pais, encaminhamentos ou hipóteses diagnósticas..."
-                  className="w-full p-2.5 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                  placeholder="Anotações gerais, expectativas dos pais, encaminhamentos..."
+                  className="w-full p-2.5 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
                 />
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-[#C5D3E6]/60">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#C5D3E6]/60">
                 <span className="text-[12px] text-[#465A78]">
                   {prontuario?.anamnese?.data_registro
                     ? `Registrada inicialmente em ${formatDateTimeBR(prontuario.anamnese.data_registro)}`
@@ -751,17 +819,18 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                   isLoading={isSavingAnamnese}
                   loadingText="Salvando…"
                 >
-                  <Save className="w-4 h-4 mr-1.5" />
+                  <Save className="w-4 h-4 mr-1.5" aria-hidden="true" />
                   Salvar Anamnese
                 </Button>
               </div>
             </form>
           </Panel>
+          </div>
         )}
 
         {/* Conteúdo: ABA 2 - SESSÕES & EVOLUÇÕES */}
         {activeTab === 'sessoes' && (
-          <div className="space-y-6">
+          <div id="panel-sessoes" role="tabpanel" aria-labelledby="tab-sessoes" className="space-y-6">
             <Panel
               title="Histórico de Sessões e Evoluções Clínicas"
               headerActions={
@@ -831,11 +900,11 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                               <div className="flex items-center space-x-2">
                                 {/* Badge de Tipo */}
                                 {sessao.evolucao?.tipo === 'Avaliativa' ? (
-                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#D6E4F7] text-[#1F4687] border border-[#A9BDD8]">
+                                  <span className="a11y-status-agendada px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#D6E4F7] text-[#1F4687] border border-[#A9BDD8]">
                                     Avaliativa
                                   </span>
                                 ) : sessao.evolucao?.tipo === 'Interventiva' ? (
-                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EBDCDC] text-[#7A2E2E] border border-[#CDA5A5]">
+                                  <span className="a11y-status-cancelada px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EBDCDC] text-[#7A2E2E] border border-[#CDA5A5]">
                                     Interventiva
                                   </span>
                                 ) : (
@@ -844,7 +913,7 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                                   </span>
                                 )}
 
-                                <span className="text-[11px] text-[#8C9BAE]">
+                                <span className="text-[11px] text-[#465A78]">
                                   Registrado em {formatDateTimeBR(sessao.evolucao?.data_registro)}
                                 </span>
                               </div>
@@ -854,22 +923,23 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                               </div>
                             </div>
                           ) : isRealizada ? (
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center space-x-2 text-[13px] text-[#975A16]">
-                                <AlertCircle className="w-4 h-4 shrink-0" />
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center space-x-2 text-[13px] text-[#854D0E]">
+                                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                                 <span>Sessão realizada sem evolução clínica registrada.</span>
                               </div>
                               <Button
                                 variant="primary"
                                 size="sm"
                                 onClick={() => handleOpenEvolucaoModal(sessao)}
+                                className={isSingleColForm ? 'w-full justify-center' : ''}
                               >
-                                <PlusCircle className="w-3.5 h-3.5 mr-1" />
-                                Registrar Evolução
+                                <PlusCircle className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+                                <span>Registrar Evolução</span>
                               </Button>
                             </div>
                           ) : (
-                            <p className="text-[12px] text-[#8C9BAE] italic">
+                            <p className="text-[12px] text-[#465A78] italic">
                               Sessão com status '{sessao.status}'. Evoluções clínicas só podem ser registradas após a realização da sessão.
                             </p>
                           )}
@@ -910,16 +980,24 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
             )}
 
             {evolucaoError && (
-              <div className="p-3 bg-[#FBEAE8] border border-[#F5C2BC] rounded-md text-[#C93B2B] text-[13px]">
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="a11y-alert-error p-3 bg-[#FBEAE8] border border-[#F5C2BC] rounded-md text-[#C93B2B] text-[13px]"
+              >
                 {evolucaoError}
               </div>
             )}
 
+            <p className="text-[12px] text-[#465A78]">
+              Campos marcados com <span className="font-bold text-[#7A2E2E]">*</span> são obrigatórios.
+            </p>
+
             {/* Seleção do Tipo de Evolução */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-2">
-                Tipo da Evolução Clínica *
-              </label>
+            <fieldset>
+              <legend className="block text-[13px] font-semibold text-[#1B2A41] mb-2">
+                Tipo da Evolução Clínica <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
+              </legend>
               <div className="flex items-center space-x-4">
                 <label className="flex items-center space-x-2 text-[14px] text-[#1B2A41] cursor-pointer">
                   <input
@@ -928,7 +1006,7 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                     value="Avaliativa"
                     checked={tipoEvolucao === 'Avaliativa'}
                     onChange={() => setTipoEvolucao('Avaliativa')}
-                    className="text-[#2B5FAE] focus:ring-[#2B5FAE]"
+                    className="text-[#2B5FAE]"
                   />
                   <span className="font-medium">Avaliativa</span>
                 </label>
@@ -940,35 +1018,41 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                     value="Interventiva"
                     checked={tipoEvolucao === 'Interventiva'}
                     onChange={() => setTipoEvolucao('Interventiva')}
-                    className="text-[#2B5FAE] focus:ring-[#2B5FAE]"
+                    className="text-[#2B5FAE]"
                   />
                   <span className="font-medium">Interventiva</span>
                 </label>
               </div>
-            </div>
+            </fieldset>
 
             {/* Texto Livre da Evolução */}
             <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                Descrição da Evolução Clínica *
+              <label htmlFor="pront-evolucao-texto" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                Descrição da Evolução Clínica <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
               </label>
               <textarea
+                id="pront-evolucao-texto"
                 rows={5}
                 required
+                aria-required="true"
                 value={textoEvolucao}
                 onChange={(e) => setTextoEvolucao(e.target.value)}
-                placeholder="Descreva o atendimento, condutas, engajamento, estímulos aplicados e respostas do paciente..."
-                className="w-full p-3 bg-white border border-[#C5D3E6] rounded-md text-[13px] text-[#1B2A41] focus:ring-2 focus:ring-[#2B5FAE] focus:outline-none"
+                placeholder="Descreva o atendimento, condutas, engajamento..."
+                className="w-full p-3 bg-white border border-[#6B84A6] rounded-md text-[13px] text-[#1B2A41]"
               />
+              <p className="text-[12px] text-[#465A78] mt-1">
+                Registre condutas aplicadas, engajamento, estímulos e respostas observadas na sessão.
+              </p>
             </div>
 
-            <div className="flex items-center justify-end space-x-2 pt-3 border-t border-[#C5D3E6]">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#C5D3E6]">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={isSavingEvolucao}
                 onClick={() => setEvolucaoModalOpen(false)}
+                className={isSingleColForm ? 'w-full justify-center' : ''}
               >
                 Cancelar
               </Button>
@@ -978,6 +1062,7 @@ export const Prontuario: React.FC<ProntuarioProps> = ({
                 size="sm"
                 isLoading={isSavingEvolucao}
                 loadingText="Salvando…"
+                className={isSingleColForm ? 'w-full justify-center' : ''}
               >
                 <Save className="w-3.5 h-3.5 mr-1" />
                 Salvar Evolução

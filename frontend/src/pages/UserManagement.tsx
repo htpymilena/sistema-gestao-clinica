@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiRequest } from '../api/client';
 import type { User, UserRole } from '../context/AuthContext';
+import { useAccessibility } from '../hooks/useAccessibility';
+import { useIsCompactViewport } from '../hooks/useIsCompactViewport';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Panel } from '../components/ui/Panel';
 import { Button, ButtonGroup } from '../components/ui/Button';
@@ -25,6 +27,10 @@ export interface UserManagementProps {
 }
 
 export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) => {
+  const { preferences } = useAccessibility();
+  const isCompactViewport = useIsCompactViewport(1023);
+  const useReflowCards = preferences.fontScale >= 200 || isCompactViewport;
+  const isSingleColForm = preferences.fontScale >= 200 || isCompactViewport;
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -223,6 +229,65 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
     }
   };
 
+  const renderUserActions = (u: User, stacked: boolean = false) => {
+    const buttons = (
+      <>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => handleOpenEdit(u)}
+          title="Editar dados"
+          aria-label={`Editar dados de ${u.nome}`}
+          className={stacked ? 'w-full justify-center' : ''}
+        >
+          <Edit3 className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+          <span>Editar</span>
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => handleOpenReset(u)}
+          title="Redefinir senha"
+          aria-label={`Redefinir senha de ${u.nome}`}
+          className={stacked ? 'w-full justify-center' : ''}
+        >
+          <KeyRound className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+          <span>Senha</span>
+        </Button>
+        <Button
+          variant={u.status ? 'danger' : 'secondary'}
+          size="sm"
+          onClick={() => handleToggleStatus(u)}
+          title={u.status ? 'Inativar usuário' : 'Reativar usuário'}
+          aria-label={`${u.status ? 'Inativar' : 'Reativar'} conta de ${u.nome}`}
+          className={stacked ? 'w-full justify-center' : ''}
+        >
+          {u.status ? (
+            <>
+              <UserX className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+              <span>Inativar</span>
+            </>
+          ) : (
+            <>
+              <UserCheck className="w-3.5 h-3.5 mr-1 shrink-0" aria-hidden="true" />
+              <span>Reativar</span>
+            </>
+          )}
+        </Button>
+      </>
+    );
+
+    if (stacked) {
+      return (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
+          {buttons}
+        </div>
+      );
+    }
+
+    return <ButtonGroup>{buttons}</ButtonGroup>;
+  };
+
   return (
     <AppLayout
       breadcrumbs={['Usuários', 'Lista']}
@@ -242,23 +307,28 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
         {/* Banner de Feedback */}
         {feedback && (
           <div
-            className={`p-4 rounded-lg border flex items-center justify-between animate-fadeIn ${
+            role={feedback.type === 'error' ? 'alert' : 'status'}
+            aria-live={feedback.type === 'error' ? 'assertive' : 'polite'}
+            aria-atomic="true"
+            className={`p-4 rounded-lg border flex items-center justify-between gap-3 animate-fadeIn ${
               feedback.type === 'success'
-                ? 'bg-[#D5EBE3] border-[#9CCBB9] text-[#1F5E4B]'
-                : 'bg-[#EBDCDC] border-[#CDA5A5] text-[#7A2E2E]'
+                ? 'a11y-alert-success bg-[#D5EBE3] border-[#9CCBB9] text-[#1F5E4B]'
+                : 'a11y-alert-error bg-[#EBDCDC] border-[#CDA5A5] text-[#7A2E2E]'
             }`}
           >
-            <div className="flex items-center space-x-2.5">
+            <div className="flex items-center space-x-2.5 min-w-0">
               {feedback.type === 'success' ? (
-                <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+                <CheckCircle2 className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
               ) : (
-                <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
               )}
               <span className="text-[14px] font-medium">{feedback.message}</span>
             </div>
             <button
+              type="button"
               onClick={() => setFeedback(null)}
-              className="text-xs font-semibold hover:underline px-2 py-1"
+              aria-label="Fechar mensagem de aviso"
+              className="text-xs font-semibold hover:underline px-2 py-1 shrink-0 cursor-pointer"
             >
               Fechar
             </button>
@@ -270,22 +340,23 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
           title="Funcionários e Profissionais Cadastrados"
           headerActions={
             <div className="flex items-center space-x-2">
-              <div className="relative w-64">
-                <Search className="w-4 h-4 text-[#465A78] absolute left-3 top-1/2 -translate-y-1/2" />
+              <div className="relative w-full sm:w-64">
+                <Search className="w-4 h-4 text-[#465A78] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
                   type="text"
+                  aria-label="Buscar usuário por nome ou e-mail"
                   placeholder="Buscar por nome ou e-mail…"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full h-[36px] pl-9 pr-3 text-[13px] bg-[#F1F5FB] border border-[#A9BDD8] rounded-md focus:outline-none focus:border-[#2B5FAE] text-[#1B2A41]"
+                  className="w-full min-h-[36px] py-1.5 pl-9 pr-3 text-[13px] bg-[#F1F5FB] border border-[#A9BDD8] rounded-md text-[#1B2A41]"
                 />
               </div>
             </div>
           }
         >
           {isLoading ? (
-            <div className="py-12 flex flex-col items-center justify-center text-[#465A78]">
-              <div className="w-8 h-8 border-3 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mb-3"></div>
+            <div role="status" aria-live="polite" className="py-12 flex flex-col items-center justify-center text-[#465A78]">
+              <div className="w-8 h-8 border-3 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mb-3" aria-hidden="true"></div>
               <span className="text-[14px]">Carregando usuários…</span>
             </div>
           ) : users.length === 0 ? (
@@ -295,16 +366,63 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
                 Utilize o botão <span className="font-semibold text-[#1F4687]">Novo usuário</span> para cadastrar o primeiro acesso.
               </p>
             </div>
+          ) : useReflowCards ? (
+            <ul
+              aria-label="Lista de funcionários e profissionais cadastrados"
+              className="divide-y divide-[#C5D3E6] rounded-lg border border-[#C5D3E6] overflow-hidden"
+            >
+              {users.map((u, index) => {
+                const isEven = index % 2 === 0;
+                return (
+                  <li
+                    key={u.id}
+                    className={`p-4 space-y-3 ${
+                      isEven ? 'bg-[#F7F9FC]' : 'bg-[#EEF3FA]'
+                    } ${!u.status ? 'opacity-80' : ''}`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[16px] text-[#1B2A41] break-words">
+                          {u.nome}
+                        </div>
+                        <div className="text-[13px] text-[#465A78] break-all">
+                          {u.email}
+                        </div>
+                        {(u.cbo || u.cns) && (
+                          <div className="text-[12px] text-[#465A78] mt-0.5">
+                            {u.cbo ? `CBO: ${u.cbo}` : ''}
+                            {u.cbo && u.cns ? ' · ' : ''}
+                            {u.cns ? `CNS: ${u.cns}` : ''}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Badge variant={getRoleVariant(u.role)}>{u.role}</Badge>
+                        <Badge variant={u.status ? 'ativo' : 'inativo'}>
+                          {u.status ? 'Ativo' : 'Inativo'}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-[#C5D3E6]/70">
+                      {renderUserActions(u, true)}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-[#C5D3E6]">
+            <div className="overflow-x-auto rounded-lg border border-[#C5D3E6]" tabIndex={0} role="region" aria-label="Tabela de contas de acesso">
               <table className="w-full text-left border-collapse">
+                <caption className="sr-only">
+                  Lista de funcionários e profissionais cadastrados
+                </caption>
                 <thead>
                   <tr className="bg-[#DDE8F6] text-[#1F4687] text-[13px] font-semibold tracking-[0.02em] border-b border-[#C5D3E6]">
-                    <th className="py-3.5 px-4">Nome</th>
-                    <th className="py-3.5 px-4">E-mail</th>
-                    <th className="py-3.5 px-4">Perfil</th>
-                    <th className="py-3.5 px-4">Situação</th>
-                    <th className="py-3.5 px-4 text-right">Ações</th>
+                    <th scope="col" className="py-3.5 px-4">Nome</th>
+                    <th scope="col" className="py-3.5 px-4">E-mail</th>
+                    <th scope="col" className="py-3.5 px-4">Perfil</th>
+                    <th scope="col" className="py-3.5 px-4">Situação</th>
+                    <th scope="col" className="py-3.5 px-4 text-right">Ações</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#C5D3E6]/60 text-[14px]">
@@ -327,7 +445,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-[#465A78]">
+                        <td className="py-3 px-4 text-[#465A78] break-all">
                           {u.email}
                         </td>
                         <td className="py-3 px-4">
@@ -341,44 +459,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
                           </Badge>
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <ButtonGroup>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleOpenEdit(u)}
-                              title="Editar dados"
-                            >
-                              <Edit3 className="w-3.5 h-3.5 mr-1" />
-                              Editar
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleOpenReset(u)}
-                              title="Redefinir senha"
-                            >
-                              <KeyRound className="w-3.5 h-3.5 mr-1" />
-                              Senha
-                            </Button>
-                            <Button
-                              variant={u.status ? 'danger' : 'secondary'}
-                              size="sm"
-                              onClick={() => handleToggleStatus(u)}
-                              title={u.status ? 'Inativar usuário' : 'Reativar usuário'}
-                            >
-                              {u.status ? (
-                                <>
-                                  <UserX className="w-3.5 h-3.5 mr-1" />
-                                  Inativar
-                                </>
-                              ) : (
-                                <>
-                                  <UserCheck className="w-3.5 h-3.5 mr-1" />
-                                  Reativar
-                                </>
-                              )}
-                            </Button>
-                          </ButtonGroup>
+                          {renderUserActions(u)}
                         </td>
                       </tr>
                     );
@@ -402,6 +483,9 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
         title="Cadastrar Novo Usuário"
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4" autoComplete="off">
+          <p className="text-[12px] text-[#465A78]">
+            Campos marcados com <span className="font-bold text-[#7A2E2E]">*</span> são obrigatórios.
+          </p>
           <Input
             label="Nome completo"
             required
@@ -455,21 +539,27 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#D3DEEE]">
-            <Input
-              label="CNS do profissional (opcional)"
-              placeholder="000 0000 0000 0000"
-              value={createCns}
-              maxLength={18}
-              onChange={(e) => setCreateCns(maskCNS(e.target.value))}
-            />
-            <Input
-              label="CBO (opcional)"
-              placeholder="Ex: 223810"
-              value={createCbo}
-              maxLength={6}
-              onChange={(e) => setCreateCbo(maskCBO(e.target.value))}
-            />
+          <div className={`grid grid-cols-1 ${isSingleColForm ? '' : 'sm:grid-cols-2'} gap-3 pt-1 border-t border-[#D3DEEE]`}>
+            <div>
+              <Input
+                label="CNS do profissional (opcional)"
+                placeholder="000 0000 0000 0000"
+                value={createCns}
+                maxLength={18}
+                onChange={(e) => setCreateCns(maskCNS(e.target.value))}
+              />
+              <p className="text-[12px] text-[#465A78] mt-1">15 dígitos numéricos (ex: 000 0000 0000 0000).</p>
+            </div>
+            <div>
+              <Input
+                label="CBO (opcional)"
+                placeholder="Ex: 223810"
+                value={createCbo}
+                maxLength={6}
+                onChange={(e) => setCreateCbo(maskCBO(e.target.value))}
+              />
+              <p className="text-[12px] text-[#465A78] mt-1">6 dígitos numéricos (ex: 223810).</p>
+            </div>
           </div>
 
           <div className="pt-4 flex justify-end">
@@ -539,21 +629,27 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
             <option value="inativo">Inativo</option>
           </Select>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#D3DEEE]">
-            <Input
-              label="CNS do profissional (opcional)"
-              placeholder="000 0000 0000 0000"
-              value={editCns}
-              maxLength={18}
-              onChange={(e) => setEditCns(maskCNS(e.target.value))}
-            />
-            <Input
-              label="CBO (opcional)"
-              placeholder="Ex: 223810"
-              value={editCbo}
-              maxLength={6}
-              onChange={(e) => setEditCbo(maskCBO(e.target.value))}
-            />
+          <div className={`grid grid-cols-1 ${isSingleColForm ? '' : 'sm:grid-cols-2'} gap-3 pt-1 border-t border-[#D3DEEE]`}>
+            <div>
+              <Input
+                label="CNS do profissional (opcional)"
+                placeholder="000 0000 0000 0000"
+                value={editCns}
+                maxLength={18}
+                onChange={(e) => setEditCns(maskCNS(e.target.value))}
+              />
+              <p className="text-[12px] text-[#465A78] mt-1">15 dígitos numéricos.</p>
+            </div>
+            <div>
+              <Input
+                label="CBO (opcional)"
+                placeholder="Ex: 223810"
+                value={editCbo}
+                maxLength={6}
+                onChange={(e) => setEditCbo(maskCBO(e.target.value))}
+              />
+              <p className="text-[12px] text-[#465A78] mt-1">6 dígitos numéricos.</p>
+            </div>
           </div>
 
           <div className="pt-4 flex justify-end">
@@ -591,14 +687,19 @@ export const UserManagement: React.FC<UserManagementProps> = ({ onNavigate }) =>
             <strong className="text-[#1B2A41]">{selectedUser?.email}</strong>.
           </p>
 
-          <Input
-            label="Nova senha"
-            type="password"
-            required
-            placeholder="Informe a nova senha (mínimo 6 caracteres)"
-            value={novaSenha}
-            onChange={(e) => setNovaSenha(e.target.value)}
-          />
+          <div>
+            <Input
+              label="Nova senha"
+              type="password"
+              required
+              placeholder="Informe a nova senha"
+              value={novaSenha}
+              onChange={(e) => setNovaSenha(e.target.value)}
+            />
+            <p className="text-[12px] text-[#465A78] mt-1">
+              A senha deve conter no mínimo 6 caracteres.
+            </p>
+          </div>
 
           <div className="pt-4 flex justify-end">
             <ButtonGroup>

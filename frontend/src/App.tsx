@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Login } from './pages/Login';
 import { UserManagement } from './pages/UserManagement';
@@ -17,8 +18,15 @@ const MainContent: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#E8EEF6] flex flex-col items-center justify-center text-[#465A78]">
-        <div className="w-10 h-10 border-4 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mb-4"></div>
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-h-screen bg-[#E8EEF6] flex flex-col items-center justify-center text-[#465A78]"
+      >
+        <div
+          className="w-10 h-10 border-4 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mb-4"
+          aria-hidden="true"
+        ></div>
         <p className="text-[15px] font-medium">Carregando sistema…</p>
       </div>
     );
@@ -142,8 +150,10 @@ const MainContent: React.FC = () => {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <MainContent />
-    </AuthProvider>
+    <AccessibilityProvider>
+      <AuthProvider>
+        <MainContent />
+      </AuthProvider>
+    </AccessibilityProvider>
   );
 }

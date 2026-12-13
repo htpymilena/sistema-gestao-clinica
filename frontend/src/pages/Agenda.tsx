@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useAccessibility } from '../hooks/useAccessibility';
+import { useIsCompactViewport } from '../hooks/useIsCompactViewport';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -174,6 +176,7 @@ const getSevenWeekDays = (ref: Date): Date[] => {
 const STATUS_CARD_STYLES: Record<
   StatusSessao,
   {
+    a11yClass: string;
     bg: string;
     border: string;
     borderLeft: string;
@@ -182,6 +185,7 @@ const STATUS_CARD_STYLES: Record<
   }
 > = {
   Agendada: {
+    a11yClass: 'a11y-status-agendada',
     bg: 'bg-[#D4E6FC]',
     border: 'border-[#60A5FA]',
     borderLeft: 'border-l-[#1E40AF]',
@@ -189,6 +193,7 @@ const STATUS_CARD_STYLES: Record<
     badgeBg: 'bg-[#CBE2FE] text-[#1E40AF] border-[#93C5FD]',
   },
   Realizada: {
+    a11yClass: 'a11y-status-realizada',
     bg: 'bg-[#C6F6D5]',
     border: 'border-[#38A169]',
     borderLeft: 'border-l-[#14532D]',
@@ -196,6 +201,7 @@ const STATUS_CARD_STYLES: Record<
     badgeBg: 'bg-[#BAEED6] text-[#14532D] border-[#86EFAC]',
   },
   Falta: {
+    a11yClass: 'a11y-status-falta',
     bg: 'bg-[#FEF08A]',
     border: 'border-[#EAB308]',
     borderLeft: 'border-l-[#B45309]',
@@ -203,6 +209,7 @@ const STATUS_CARD_STYLES: Record<
     badgeBg: 'bg-[#FDE68A] text-[#78350F] border-[#FCD34D]',
   },
   Cancelada: {
+    a11yClass: 'a11y-status-cancelada',
     bg: 'bg-[#FECDD3]',
     border: 'border-[#F87171]',
     borderLeft: 'border-l-[#B91C1C]',
@@ -218,7 +225,11 @@ export const Agenda: React.FC<AgendaProps> = ({
   onOpenProntuario,
 }) => {
   const { user } = useAuth();
+  const { preferences } = useAccessibility();
+  const isCompactViewport = useIsCompactViewport(1023);
   const isDoutora = user?.role === 'Doutora';
+  const isStackedScale = preferences.fontScale >= 150 || isCompactViewport;
+  const isSingleColForm = preferences.fontScale >= 200 || isCompactViewport;
 
   // Navegação de visualização e data
   const [visao, setVisao] = useState<VisaoAgenda>('dia');
@@ -237,6 +248,26 @@ export const Agenda: React.FC<AgendaProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const successTimerRef = useRef<number | null>(null);
+
+  const showSuccess = useCallback((msg: string) => {
+    if (successTimerRef.current !== null) {
+      window.clearTimeout(successTimerRef.current);
+    }
+    setSuccessMessage(msg);
+    successTimerRef.current = window.setTimeout(() => {
+      setSuccessMessage(null);
+      successTimerRef.current = null;
+    }, 8000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (successTimerRef.current !== null) {
+        window.clearTimeout(successTimerRef.current);
+      }
+    };
+  }, []);
 
   // Modais
   const [isModalSessaoOpen, setIsModalSessaoOpen] = useState<boolean>(false);
@@ -397,9 +428,8 @@ export const Agenda: React.FC<AgendaProps> = ({
     try {
       setErrorMessage(null);
       await updateSessaoStatus(sessaoId, novoStatus);
-      setSuccessMessage(`Status atualizado para "${novoStatus}".`);
       await loadAgenda();
-      setTimeout(() => setSuccessMessage(null), 3000);
+      showSuccess(`Status da sessão atualizado para "${novoStatus}".`);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMessage(err.message);
@@ -445,11 +475,10 @@ export const Agenda: React.FC<AgendaProps> = ({
         data_hora_fim: dataHoraFimStr,
         tipo_sessao: formSessaoTipo,
       });
-      setSuccessMessage('Sessão agendada com sucesso!');
       setIsModalSessaoOpen(false);
       setFormSessaoPacienteId('');
       await loadAgenda();
-      setTimeout(() => setSuccessMessage(null), 4000);
+      showSuccess('Sessão agendada com sucesso!');
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMessage(err.message);
@@ -486,10 +515,9 @@ export const Agenda: React.FC<AgendaProps> = ({
         data_hora_fim: dataHoraFimStr,
         motivo: formBloqueioMotivo.trim() || 'Horário Bloqueado',
       });
-      setSuccessMessage('Intervalo de agenda bloqueado com sucesso!');
       setIsModalBloqueioOpen(false);
       await loadAgenda();
-      setTimeout(() => setSuccessMessage(null), 4000);
+      showSuccess('Intervalo de agenda bloqueado com sucesso!');
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMessage(err.message);
@@ -509,9 +537,8 @@ export const Agenda: React.FC<AgendaProps> = ({
     try {
       setErrorMessage(null);
       await deleteBloqueio(bloqueioId);
-      setSuccessMessage('Horário liberado na agenda.');
       await loadAgenda();
-      setTimeout(() => setSuccessMessage(null), 3000);
+      showSuccess('Horário liberado na agenda.');
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMessage(err.message);
@@ -524,7 +551,7 @@ export const Agenda: React.FC<AgendaProps> = ({
   // Abrir modal de remarcar por clique
   const handleOpenRemarcar = (sessao: Sessao) => {
     if (sessao.status === 'Realizada') {
-      alert('Sessões já realizadas não podem ser remarcadas.');
+      setErrorMessage('Sessões já realizadas não podem ser remarcadas.');
       return;
     }
     setSessaoParaRemarcar(sessao);
@@ -556,11 +583,10 @@ export const Agenda: React.FC<AgendaProps> = ({
         data_hora_fim: novaDataFimStr,
         status: 'Agendada',
       });
-      setSuccessMessage('Sessão remarcada com sucesso!');
       setIsModalRemarcarOpen(false);
       setSessaoParaRemarcar(null);
       await loadAgenda();
-      setTimeout(() => setSuccessMessage(null), 4000);
+      showSuccess('Sessão remarcada com sucesso!');
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMessage(err.message);
@@ -605,7 +631,7 @@ export const Agenda: React.FC<AgendaProps> = ({
     if (!sessao) return;
 
     if (sessao.status === 'Realizada') {
-      alert('Sessões já realizadas não podem ser remarcadas.');
+      setErrorMessage('Sessões já realizadas não podem ser remarcadas.');
       setDraggedSessaoId(null);
       return;
     }
@@ -625,11 +651,10 @@ export const Agenda: React.FC<AgendaProps> = ({
         data_hora_fim: novoFimStr,
         status: 'Agendada',
       });
-      setSuccessMessage(
+      await loadAgenda();
+      showSuccess(
         `Sessão de ${sessao.paciente_nome || 'paciente'} remarcada para ${formatDateBR(targetDate)}.`
       );
-      await loadAgenda();
-      setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setErrorMessage(err.message);
@@ -693,14 +718,21 @@ export const Agenda: React.FC<AgendaProps> = ({
       <div className="pt-1 pb-8 space-y-6 max-w-full">
         {/* Notificações de Feedback */}
         {errorMessage && (
-          <div className="bg-[#EBDCDC] border border-[#CDA5A5] text-[#7A2E2E] px-5 py-3.5 rounded-[12px] flex items-center justify-between text-[14px] shadow-xs">
-            <div className="flex items-center space-x-2.5">
-              <AlertCircle className="w-5 h-5 shrink-0" />
+          <div
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+            className="a11y-alert-error bg-[#EBDCDC] border border-[#CDA5A5] text-[#7A2E2E] px-5 py-3.5 rounded-[12px] flex items-center justify-between gap-3 text-[14px] shadow-xs"
+          >
+            <div className="flex items-center space-x-2.5 min-w-0">
+              <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
             <button
+              type="button"
               onClick={() => setErrorMessage(null)}
-              className="text-[#7A2E2E] hover:opacity-75 font-bold text-[16px] ml-4"
+              aria-label="Fechar mensagem de erro"
+              className="text-[#7A2E2E] hover:opacity-75 font-bold text-[16px] ml-2 px-1.5 py-0.5 rounded shrink-0 cursor-pointer"
             >
               ✕
             </button>
@@ -708,14 +740,21 @@ export const Agenda: React.FC<AgendaProps> = ({
         )}
 
         {successMessage && (
-          <div className="bg-[#D5EBE3] border border-[#9CCBB9] text-[#1F5E4B] px-5 py-3.5 rounded-[12px] flex items-center justify-between text-[14px] shadow-xs">
-            <div className="flex items-center space-x-2.5">
-              <CheckCircle2 className="w-5 h-5 shrink-0" />
+          <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="a11y-alert-success bg-[#D5EBE3] border border-[#9CCBB9] text-[#1F5E4B] px-5 py-3.5 rounded-[12px] flex items-center justify-between gap-3 text-[14px] shadow-xs"
+          >
+            <div className="flex items-center space-x-2.5 min-w-0">
+              <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>{successMessage}</span>
             </div>
             <button
+              type="button"
               onClick={() => setSuccessMessage(null)}
-              className="text-[#1F5E4B] hover:opacity-75 font-bold text-[16px] ml-4"
+              aria-label="Fechar mensagem de confirmação"
+              className="text-[#1F5E4B] hover:opacity-75 font-bold text-[16px] ml-2 px-1.5 py-0.5 rounded shrink-0 cursor-pointer"
             >
               ✕
             </button>
@@ -727,11 +766,16 @@ export const Agenda: React.FC<AgendaProps> = ({
           {/* Lado Esquerdo: [ Dia | Semana ]  [ ‹ ] [ Hoje ] [ › ]  [ DD/MM/AAAA + calendário ] */}
           <div className="flex flex-wrap items-center gap-3">
             {/* Seletor Agrupado: Dia | Semana */}
-            <div className="inline-flex rounded-[8px] border border-[#A9BDD8] p-1 bg-[#F7F9FC]">
+            <div
+              role="group"
+              aria-label="Modo de visualização da agenda"
+              className="inline-flex rounded-[8px] border border-[#A9BDD8] p-1 bg-[#F7F9FC]"
+            >
               <button
                 type="button"
+                aria-pressed={visao === 'dia'}
                 onClick={() => setVisao('dia')}
-                className={`px-4 py-2 text-[14px] rounded-[6px] transition-colors ${
+                className={`px-4 py-2 text-[14px] rounded-[6px] transition-colors cursor-pointer ${
                   visao === 'dia'
                     ? 'bg-[#2B5FAE] text-[#F7F9FC] font-semibold shadow-xs'
                     : 'bg-[#F7F9FC] text-[#1F4687] font-medium hover:bg-[#EEF3FA]'
@@ -741,8 +785,9 @@ export const Agenda: React.FC<AgendaProps> = ({
               </button>
               <button
                 type="button"
+                aria-pressed={visao === 'semana'}
                 onClick={() => setVisao('semana')}
-                className={`px-4 py-2 text-[14px] rounded-[6px] transition-colors ${
+                className={`px-4 py-2 text-[14px] rounded-[6px] transition-colors cursor-pointer ${
                   visao === 'semana'
                     ? 'bg-[#2B5FAE] text-[#F7F9FC] font-semibold shadow-xs'
                     : 'bg-[#F7F9FC] text-[#1F4687] font-medium hover:bg-[#EEF3FA]'
@@ -758,15 +803,16 @@ export const Agenda: React.FC<AgendaProps> = ({
                 type="button"
                 onClick={handleNavAnterior}
                 title="Período anterior"
-                className="w-10 h-10 flex items-center justify-center rounded-[8px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] hover:bg-[#EEF3FA] transition-colors"
+                aria-label="Período anterior"
+                className="w-10 h-10 flex items-center justify-center rounded-[8px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] hover:bg-[#EEF3FA] transition-colors cursor-pointer"
               >
-                <ChevronLeft className="w-5 h-5" />
+                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
               </button>
 
               <button
                 type="button"
                 onClick={handleNavHoje}
-                className="h-10 px-4 text-[14px] font-medium rounded-[8px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] hover:bg-[#EEF3FA] transition-colors"
+                className="min-h-[40px] py-1.5 px-4 text-[14px] font-medium rounded-[8px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] hover:bg-[#EEF3FA] transition-colors cursor-pointer"
               >
                 Hoje
               </button>
@@ -775,28 +821,42 @@ export const Agenda: React.FC<AgendaProps> = ({
                 type="button"
                 onClick={handleNavProximo}
                 title="Próximo período"
-                className="w-10 h-10 flex items-center justify-center rounded-[8px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] hover:bg-[#EEF3FA] transition-colors"
+                aria-label="Próximo período"
+                className="w-10 h-10 flex items-center justify-center rounded-[8px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] hover:bg-[#EEF3FA] transition-colors cursor-pointer"
               >
-                <ChevronRight className="w-5 h-5" />
+                <ChevronRight className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            {/* Campo de Data com exatamente UM ícone de calendário à direita */}
-            <div className="relative inline-flex items-center">
-              <input
-                type="text"
-                readOnly
-                value={formatDateBR(dataReferencia)}
-                onClick={() => hiddenDateInputRef.current?.showPicker()}
-                className="h-10 pl-3.5 pr-10 text-[14px] font-medium rounded-[8px] border border-[#A9BDD8] bg-[#F1F5FB] text-[#1B2A41] cursor-pointer hover:border-[#2B5FAE] focus:outline-none focus:border-[#2B5FAE]"
-              />
-              <CalendarIcon
-                onClick={() => hiddenDateInputRef.current?.showPicker()}
-                className="w-4 h-4 text-[#465A78] absolute right-3 pointer-events-none"
-              />
+            {/* Campo de Data acessível por teclado com botão de calendário e input nativo */}
+            <div className="relative inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const input = hiddenDateInputRef.current;
+                  if (input && typeof input.showPicker === 'function') {
+                    try {
+                      input.showPicker();
+                    } catch {
+                      input.focus();
+                    }
+                  } else {
+                    input?.focus();
+                  }
+                }}
+                aria-label={`Data selecionada: ${formatDateBR(dataReferencia)}. Pressione para escolher outra data`}
+                className="min-h-[40px] py-1.5 pl-3.5 pr-9 text-[14px] font-medium rounded-[8px] border border-[#A9BDD8] bg-[#F1F5FB] text-[#1B2A41] cursor-pointer hover:border-[#2B5FAE] flex items-center relative"
+              >
+                <span>{formatDateBR(dataReferencia)}</span>
+                <CalendarIcon
+                  aria-hidden="true"
+                  className="w-4 h-4 text-[#465A78] absolute right-3 pointer-events-none"
+                />
+              </button>
               <input
                 type="date"
                 ref={hiddenDateInputRef}
+                aria-label="Digitar ou alterar data de referência da agenda"
                 value={formatLocalDateIso(dataReferencia)}
                 onChange={handleDateChange}
                 className="sr-only"
@@ -806,9 +866,10 @@ export const Agenda: React.FC<AgendaProps> = ({
             {/* Filtro por Profissional (se não for médica logada exclusiva) */}
             {doutoras.length > 1 && !isDoutora && (
               <select
+                aria-label="Filtrar agenda por profissional"
                 value={doutoraFiltro}
                 onChange={(e) => setDoutoraFiltro(e.target.value)}
-                className="h-10 px-3 text-[13px] rounded-[8px] border border-[#A9BDD8] bg-[#F1F5FB] text-[#1B2A41] focus:outline-none focus:border-[#2B5FAE]"
+                className="min-h-[40px] py-1.5 px-3 text-[13px] rounded-[8px] border border-[#A9BDD8] bg-[#F1F5FB] text-[#1B2A41]"
               >
                 <option value="">Todas as Profissionais</option>
                 {doutoras.map((doc) => (
@@ -820,26 +881,26 @@ export const Agenda: React.FC<AgendaProps> = ({
             )}
           </div>
 
-          {/* Lado Direito: [ Bloquear Horário ] [ + Agendar Sessão ] (Sem duplicação de ícone +) */}
-          <div className="flex items-center space-x-3 self-end md:self-auto">
+          {/* Lado Direito: [ Bloquear Horário ] [ + Agendar Sessão ] */}
+          <div className="flex items-center flex-wrap gap-3 self-end md:self-auto">
             <button
               type="button"
               onClick={() => {
                 setFormBloqueioData(formatLocalDateIso(dataReferencia));
                 setIsModalBloqueioOpen(true);
               }}
-              className="h-10 px-4 rounded-[8px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] text-[14px] font-medium hover:bg-[#EEF3FA] transition-colors flex items-center space-x-2 shadow-xs"
+              className="min-h-[40px] py-2 px-4 rounded-[8px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] text-[14px] font-medium hover:bg-[#EEF3FA] transition-colors flex items-center space-x-2 shadow-xs cursor-pointer"
             >
-              <Lock className="w-4 h-4 text-[#DC2626]" />
+              <Lock className="w-4 h-4 text-[#DC2626] shrink-0" aria-hidden="true" />
               <span>Bloquear Horário</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleOpenAgendarModal()}
-              className="h-10 px-4 sm:px-5 rounded-[8px] bg-[#2B5FAE] text-[#F7F9FC] text-[14px] font-semibold hover:bg-[#1F4687] transition-colors flex items-center space-x-2 shadow-xs"
+              className="min-h-[40px] py-2 px-4 sm:px-5 rounded-[8px] bg-[#2B5FAE] text-[#F7F9FC] text-[14px] font-semibold hover:bg-[#1F4687] transition-colors flex items-center space-x-2 shadow-xs cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Agendar Sessão</span>
             </button>
           </div>
@@ -850,18 +911,23 @@ export const Agenda: React.FC<AgendaProps> = ({
           <div className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[20px] overflow-hidden min-h-[620px] flex flex-col shadow-xs">
             {/* 5.2. Faixa Informativa DENTRO do Container */}
             <div className="bg-[#F7F9FC] border-b border-[#C5D3E6] min-h-[42px] px-6 py-2.5 flex items-center space-x-2 text-[14px] text-[#465A78]">
-              <GripVertical className="w-4 h-4 text-[#A9BDD8] shrink-0" />
+              <GripVertical className="w-4 h-4 text-[#465A78] shrink-0" aria-hidden="true" />
               <span>
                 Arraste sessões <strong className="font-semibold text-[#1B2A41]">agendadas</strong>,{' '}
                 <strong className="font-semibold text-[#1B2A41]">canceladas</strong> ou com{' '}
-                <strong className="font-semibold text-[#1B2A41]">falta</strong> para outro dia da semana para remarcar automaticamente como{' '}
-                <strong className="font-semibold text-[#1B2A41]">Agendada</strong>.
+                <strong className="font-semibold text-[#1B2A41]">falta</strong> para outro dia da semana ou utilize o botão{' '}
+                <strong className="font-semibold text-[#1B2A41]">Remarcar</strong> em cada cartão para alterar data e horário por teclado.
               </span>
             </div>
 
             {/* 5.1. Container Grid de 7 Colunas Conectadas com Linha Divisória de 1px */}
-            <div className="overflow-x-auto flex-1 flex flex-col">
-              <div className="grid grid-cols-7 min-w-[860px] flex-1 divide-x divide-[#C5D3E6]">
+            <div
+              className="overflow-x-auto flex-1 flex flex-col"
+              tabIndex={0}
+              role="region"
+              aria-label="Grade semanal de sessões"
+            >
+              <div className="a11y-week-grid grid grid-cols-7 min-w-[860px] flex-1 divide-x divide-[#C5D3E6]">
                 {diasSemana.map((dia) => {
                   const diaIso = formatLocalDateIso(dia);
                   const isHoje = isSameCalendarDay(dia, new Date());
@@ -887,7 +953,7 @@ export const Agenda: React.FC<AgendaProps> = ({
                     >
                       {/* 5.3. Cabeçalho do Dia — Centralizado Vertical e Horizontalmente */}
                       <div
-                        className={`h-[114px] flex flex-col items-center justify-center space-y-1 border-b border-[#C5D3E6] transition-colors ${
+                        className={`min-h-[114px] py-3 px-2 flex flex-col items-center justify-center space-y-1 border-b border-[#C5D3E6] transition-colors ${
                           isHoje ? 'bg-[#D6E4F7]' : 'bg-[#DDE8F6]'
                         }`}
                       >
@@ -898,7 +964,7 @@ export const Agenda: React.FC<AgendaProps> = ({
                           {dia.getDate()}
                         </span>
                         {isHoje && (
-                          <span className="text-[13px] font-semibold text-[#2B5FAE] leading-tight">
+                          <span className="text-[13px] font-semibold text-[#1F4687] leading-tight">
                             Hoje
                           </span>
                         )}
@@ -909,9 +975,10 @@ export const Agenda: React.FC<AgendaProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenAgendarModal(dia)}
-                          className="w-full h-7 rounded-[8px] border border-dashed border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] text-[12px] font-medium hover:bg-[#EEF3FA] flex items-center justify-center space-x-1 transition-colors"
+                          aria-label={`Agendar sessão para ${formatDataPorExtenso(dia)}`}
+                          className="w-full min-h-[28px] py-1 rounded-[8px] border border-dashed border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] text-[12px] font-medium hover:bg-[#EEF3FA] flex items-center justify-center space-x-1 transition-colors cursor-pointer"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>Agendar</span>
                         </button>
                       </div>
@@ -929,24 +996,24 @@ export const Agenda: React.FC<AgendaProps> = ({
                               const isCancelada = s.status === 'Cancelada';
                               const isRealizada = s.status === 'Realizada';
                               const statusStyle = STATUS_CARD_STYLES[s.status];
-                              const tipoLabel = s.tipo_sessao === 'Avaliativa' ? 'Av.' : 'Int.';
+                              const tipoLabel = s.tipo_sessao === 'Avaliativa' ? 'Avaliativa' : 'Interventiva';
 
                               return (
                                 <div
                                   key={s.id}
                                   draggable={!isRealizada}
                                   onDragStart={(e) => handleDragStart(e, s)}
-                                  className={`rounded-[8px] p-2 sm:p-2.5 text-[12px] flex flex-col justify-between space-y-1.5 border-[1.5px] border-l-[5px] min-h-[80px] h-auto transition-all shadow-2xs ${
+                                  className={`${statusStyle.a11yClass} rounded-[8px] p-2 sm:p-2.5 text-[12px] flex flex-col justify-between space-y-1.5 border-[1.5px] border-l-[5px] min-h-[80px] h-auto transition-all shadow-2xs ${
                                     statusStyle.bg
                                   } ${statusStyle.border} ${statusStyle.borderLeft} ${
                                     isRealizada ? 'cursor-default' : 'cursor-grab hover:shadow-xs'
                                   }`}
                                 >
                                   {/* Linha 1: Grip + Horário à esquerda | Tipo à direita */}
-                                  <div className="flex items-center justify-between gap-1">
+                                  <div className="flex flex-wrap items-center justify-between gap-1">
                                     <div className="flex items-center space-x-1">
                                       {!isRealizada && (
-                                        <GripVertical className="w-3 h-3 text-[#465A78] shrink-0" />
+                                        <GripVertical className="w-3 h-3 text-[#465A78] shrink-0" aria-hidden="true" />
                                       )}
                                       <span className="text-[12.5px] font-bold text-[#1B2A41] leading-none">
                                         {formatTimeHHMM(s.data_hora_inicio)}
@@ -958,23 +1025,39 @@ export const Agenda: React.FC<AgendaProps> = ({
                                     </span>
                                   </div>
 
-                                  {/* Linha 2: Nome Completo do Paciente (SEM TRUNCAMENTO, com quebra natural) */}
+                                  {/* Identificação acessível de status com ícone e texto (alinhada à visão diária) */}
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <Badge
+                                      variant={
+                                        s.status.toLowerCase() as
+                                          | 'agendada'
+                                          | 'realizada'
+                                          | 'falta'
+                                          | 'cancelada'
+                                      }
+                                    >
+                                      {s.status}
+                                    </Badge>
+                                  </div>
+
+                                  {/* Linha 2: Nome Completo do Paciente (sem truncamento e sem riscado que prejudique a leitura) */}
                                   <p
                                     className={`text-[13px] font-semibold text-[#1B2A41] leading-tight break-words my-0.5 ${
-                                      isCancelada ? 'line-through text-[#7F1D1D]' : ''
+                                      isCancelada ? 'text-[#7F1D1D]' : ''
                                     }`}
                                   >
                                     {s.paciente_nome || 'Paciente'}
                                   </p>
 
-                                  {/* Linha 3: Divisória Horizontal + Seletor de Status e Prontuário */}
-                                  <div className="border-t border-[#C5D3E6]/70 pt-1.5 flex items-center justify-between gap-1">
+                                  {/* Linha 3: Divisória Horizontal + Seletor de Status, Remarcar e Prontuário */}
+                                  <div className="border-t border-[#C5D3E6]/70 pt-1.5 flex items-center justify-between gap-1 flex-wrap">
                                     <select
+                                      aria-label={`Status da sessão de ${s.paciente_nome || 'paciente'} às ${formatTimeHHMM(s.data_hora_inicio)}`}
                                       value={s.status}
                                       onChange={(e) =>
                                         handleStatusChange(s.id, e.target.value as StatusSessao)
                                       }
-                                      className={`text-[11px] font-bold rounded px-1 py-0.5 border border-current bg-white/90 cursor-pointer focus:outline-none h-6 ${statusStyle.text}`}
+                                      className={`${statusStyle.a11yClass} text-[11px] font-bold rounded px-1 py-0.5 border border-current bg-white/90 cursor-pointer min-h-[24px] ${statusStyle.text}`}
                                     >
                                       <option value="Agendada" className="text-[#1E3A8A] font-semibold bg-white">Agendada</option>
                                       <option value="Realizada" className="text-[#064E3B] font-semibold bg-white">Realizada</option>
@@ -982,17 +1065,32 @@ export const Agenda: React.FC<AgendaProps> = ({
                                       <option value="Cancelada" className="text-[#7F1D1D] font-semibold bg-white">Cancelada</option>
                                     </select>
 
-                                    {/* Ícone de Acesso ao Prontuário: EXCLUSIVO Doutora */}
-                                    {isDoutora && onOpenProntuario && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onOpenProntuario(s.paciente_id, s.id)}
-                                        title="Abrir Prontuário do Paciente"
-                                        className="p-0.5 rounded text-[#1F4687] hover:bg-[#EEF3FA] transition-colors"
-                                      >
-                                        <FileText className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
+                                    <div className="flex items-center gap-1">
+                                      {!isRealizada && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleOpenRemarcar(s)}
+                                          title="Remarcar sessão"
+                                          aria-label={`Remarcar sessão de ${s.paciente_nome || 'paciente'} às ${formatTimeHHMM(s.data_hora_inicio)}`}
+                                          className="p-1 rounded text-[#1F4687] bg-white/70 hover:bg-[#EEF3FA] border border-[#A9BDD8] transition-colors cursor-pointer"
+                                        >
+                                          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                        </button>
+                                      )}
+
+                                      {/* Ícone de Acesso ao Prontuário: EXCLUSIVO Doutora */}
+                                      {isDoutora && onOpenProntuario && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onOpenProntuario(s.paciente_id, s.id)}
+                                          title="Abrir Prontuário do Paciente"
+                                          aria-label={`Abrir prontuário de ${s.paciente_nome || 'paciente'}`}
+                                          className="p-1 rounded text-[#1F4687] bg-white/70 hover:bg-[#EEF3FA] border border-[#A9BDD8] transition-colors cursor-pointer"
+                                        >
+                                          <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                                        </button>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
                               );
@@ -1002,12 +1100,12 @@ export const Agenda: React.FC<AgendaProps> = ({
                             {bloqueiosDoDiaSemana.map((b) => (
                               <div
                                 key={b.id}
-                                className="rounded-[8px] p-2 text-[11px] flex flex-col space-y-1 border-[1.5px] border-l-[5px] border-[#FDBA74] border-l-[#EA580C] bg-[#FFF4E6] shadow-2xs"
+                                className="a11y-status-bloqueio rounded-[8px] p-2 text-[11px] flex flex-col space-y-1 border-[1.5px] border-l-[5px] border-[#FDBA74] border-l-[#EA580C] bg-[#FFF4E6] shadow-2xs"
                               >
                                 <div className="flex items-center justify-between gap-1">
-                                  <div className="flex items-center space-x-1 text-[#9A3412] font-semibold text-[11.5px]">
-                                    <Lock className="w-3 h-3 text-[#DC2626] shrink-0" />
-                                    <Clock className="w-3 h-3 text-[#EA580C] shrink-0" />
+                                  <div className="flex items-center space-x-1 text-[#9A3412] font-semibold text-[11.5px] a11y-bloqueio-text">
+                                    <Lock className="w-3 h-3 text-[#DC2626] shrink-0 a11y-bloqueio-text" aria-hidden="true" />
+                                    <Clock className="w-3 h-3 text-[#EA580C] shrink-0 a11y-bloqueio-text" aria-hidden="true" />
                                     <span>
                                       {formatTimeHHMM(b.data_hora_inicio)} –{' '}
                                       {formatTimeHHMM(b.data_hora_fim)}
@@ -1017,12 +1115,18 @@ export const Agenda: React.FC<AgendaProps> = ({
                                     type="button"
                                     onClick={() => handleDeleteBloqueio(b.id)}
                                     title="Remover bloqueio"
-                                    className="text-[#DC2626] hover:text-[#991B1B] font-bold text-[12px] leading-none px-0.5"
+                                    aria-label={`Remover bloqueio de ${formatTimeHHMM(b.data_hora_inicio)} às ${formatTimeHHMM(b.data_hora_fim)}`}
+                                    className="a11y-bloqueio-btn text-[#DC2626] hover:text-[#991B1B] font-bold text-[12px] leading-none px-1 py-0.5 rounded cursor-pointer"
                                   >
                                     ✕
                                   </button>
                                 </div>
-                                <p className="text-[11px] font-medium text-[#7C2D12] break-words leading-tight">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <span className="a11y-bloqueio-pill px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#FFEDD5] text-[#C2410C] border border-[#FDBA74] leading-tight">
+                                    Bloqueado
+                                  </span>
+                                </div>
+                                <p className="a11y-bloqueio-text text-[11px] font-medium text-[#7C2D12] break-words leading-tight">
                                   {b.motivo || 'Horário Bloqueado'}
                                 </p>
                               </div>
@@ -1040,9 +1144,9 @@ export const Agenda: React.FC<AgendaProps> = ({
 
         {/* 9. VISUALIZAÇÃO DIÁRIA — Proporção 2:1 (Agenda do Dia e Pacientes do Dia) Compacta */}
         {visao === 'dia' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className={`grid grid-cols-1 ${isStackedScale ? '' : 'lg:grid-cols-12'} gap-5`}>
             {/* 10. Painel Agenda do Dia (aprox. 66% da largura) */}
-            <div className="lg:col-span-8 bg-[#F7F9FC] border border-[#C5D3E6] rounded-[16px] overflow-hidden flex flex-col shadow-xs">
+            <div className={`${isStackedScale ? '' : 'lg:col-span-8'} bg-[#F7F9FC] border border-[#C5D3E6] rounded-[16px] overflow-hidden flex flex-col shadow-xs`}>
               {/* 10.1. Cabeçalho do Painel Agenda do Dia — Compacto */}
               <div className="min-h-[58px] bg-[#DDE8F6] px-5 py-2.5 border-b border-[#C5D3E6] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex flex-col justify-center">
@@ -1067,15 +1171,15 @@ export const Agenda: React.FC<AgendaProps> = ({
               {/* 10.2. Área dos Cartões Diários — Compacta */}
               <div className="p-4 space-y-3 flex-1">
                 {isLoading ? (
-                  <div className="py-10 flex flex-col items-center justify-center text-[#465A78]">
-                    <div className="w-7 h-7 border-2 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mb-2"></div>
+                  <div role="status" aria-live="polite" className="py-10 flex flex-col items-center justify-center text-[#465A78]">
+                    <div className="w-7 h-7 border-2 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mb-2" aria-hidden="true"></div>
                     <p className="text-[13px]">Carregando atendimentos do dia…</p>
                   </div>
                 ) : sessoesDoDia.length === 0 && bloqueiosDoDia.length === 0 ? (
                   /* Estado Vazio */
                   <div className="py-12 text-center flex flex-col items-center justify-center">
                     <div className="w-12 h-12 rounded-full bg-[#D6E4F7] text-[#1F4687] flex items-center justify-center mb-3">
-                      <CalendarDays className="w-6 h-6" />
+                      <CalendarDays className="w-6 h-6" aria-hidden="true" />
                     </div>
                     <h3 className="text-[16px] font-semibold text-[#1B2A41] mb-1">
                       Nenhum atendimento agendado para esta data
@@ -1086,9 +1190,9 @@ export const Agenda: React.FC<AgendaProps> = ({
                     <button
                       type="button"
                       onClick={() => handleOpenAgendarModal(dataReferencia)}
-                      className="h-8 px-4 rounded-[6px] bg-[#2B5FAE] text-[#F7F9FC] text-[13px] font-semibold hover:bg-[#1F4687] transition-colors flex items-center space-x-1.5"
+                      className="min-h-[32px] py-1.5 px-4 rounded-[6px] bg-[#2B5FAE] text-[#F7F9FC] text-[13px] font-semibold hover:bg-[#1F4687] transition-colors flex items-center space-x-1.5 cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Agendar</span>
                     </button>
                   </div>
@@ -1103,7 +1207,7 @@ export const Agenda: React.FC<AgendaProps> = ({
                       return (
                         <div
                           key={sessao.id}
-                          className={`rounded-[10px] p-3.5 sm:p-4 border-[1.5px] border-l-[5px] min-h-[96px] h-auto flex flex-col sm:flex-row justify-between gap-3 transition-all shadow-xs ${
+                          className={`${statusStyle.a11yClass} rounded-[10px] p-3.5 sm:p-4 border-[1.5px] border-l-[5px] min-h-[96px] h-auto flex flex-col sm:flex-row justify-between gap-3 transition-all shadow-xs ${
                             statusStyle.bg
                           } ${statusStyle.border} ${statusStyle.borderLeft}`}
                         >
@@ -1112,7 +1216,7 @@ export const Agenda: React.FC<AgendaProps> = ({
                             {/* Linha 1: Grip + Horário + Etiqueta de Status + Tipo */}
                             <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                               {!isRealizada && (
-                                <GripVertical className="w-4 h-4 text-[#465A78] shrink-0" />
+                                <GripVertical className="w-4 h-4 text-[#465A78] shrink-0" aria-hidden="true" />
                               )}
                               <span className="text-[14px] font-semibold text-[#1B2A41]">
                                 {formatTimeHHMM(sessao.data_hora_inicio)} –{' '}
@@ -1138,7 +1242,7 @@ export const Agenda: React.FC<AgendaProps> = ({
                             <div className="mt-1.5">
                               <p
                                 className={`text-[16px] font-semibold text-[#1B2A41] leading-snug break-words ${
-                                  isCancelada ? 'line-through text-[#7F1D1D]' : ''
+                                  isCancelada ? 'text-[#7F1D1D]' : ''
                                 }`}
                               >
                                 {sessao.paciente_nome || 'Paciente sem nome'}
@@ -1155,13 +1259,14 @@ export const Agenda: React.FC<AgendaProps> = ({
                           <div className="flex flex-col items-start sm:items-end justify-between space-y-2 sm:space-y-0 shrink-0">
                             {/* Linha 1: Rótulo "Status:" + Select do Status */}
                             <div className="flex items-center space-x-1.5">
-                              <span className="text-[12px] font-semibold text-[#1B2A41]">Status:</span>
+                              <label htmlFor={`agenda-dia-status-${sessao.id}`} className="text-[12px] font-semibold text-[#1B2A41]">Status:</label>
                               <select
+                                id={`agenda-dia-status-${sessao.id}`}
                                 value={sessao.status}
                                 onChange={(e) =>
                                   handleStatusChange(sessao.id, e.target.value as StatusSessao)
                                 }
-                                className={`h-8 px-2 text-[12px] font-bold rounded-[6px] border-[1.5px] ${statusStyle.border} ${statusStyle.text} bg-white shadow-2xs cursor-pointer focus:outline-none`}
+                                className={`${statusStyle.a11yClass} min-h-[32px] py-1 px-2 text-[12px] font-bold rounded-[6px] border-[1.5px] ${statusStyle.border} ${statusStyle.text} bg-white shadow-2xs cursor-pointer`}
                               >
                                 <option value="Agendada" className="text-[#1E3A8A] font-semibold bg-white">Agendada</option>
                                 <option value="Realizada" className="text-[#064E3B] font-semibold bg-white">Realizada</option>
@@ -1171,14 +1276,15 @@ export const Agenda: React.FC<AgendaProps> = ({
                             </div>
 
                             {/* Linha 2: Botão Remarcar e Botão Prontuário */}
-                            <div className="flex items-center space-x-1.5 pt-1">
+                            <div className="flex items-center flex-wrap gap-1.5 pt-1">
                               {!isRealizada && (
                                 <button
                                   type="button"
                                   onClick={() => handleOpenRemarcar(sessao)}
-                                  className="h-8 px-2.5 rounded-[6px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] text-[12px] font-medium hover:bg-[#EEF3FA] transition-colors flex items-center space-x-1 shadow-2xs"
+                                  aria-label={`Remarcar sessão de ${sessao.paciente_nome || 'paciente'} às ${formatTimeHHMM(sessao.data_hora_inicio)}`}
+                                  className="min-h-[32px] py-1 px-2.5 rounded-[6px] border border-[#A9BDD8] bg-[#F7F9FC] text-[#1F4687] text-[12px] font-medium hover:bg-[#EEF3FA] transition-colors flex items-center space-x-1 shadow-2xs cursor-pointer"
                                 >
-                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                   <span>Remarcar</span>
                                 </button>
                               )}
@@ -1190,9 +1296,10 @@ export const Agenda: React.FC<AgendaProps> = ({
                                   onClick={() =>
                                     onOpenProntuario(sessao.paciente_id, sessao.id)
                                   }
-                                  className="h-8 px-3 rounded-[6px] bg-[#D6E4F7] text-[#1F4687] border border-[#A9BDD8] text-[12px] font-semibold hover:bg-[#C5D3E6] transition-colors flex items-center space-x-1 shadow-xs"
+                                  aria-label={`Abrir prontuário de ${sessao.paciente_nome || 'paciente'}`}
+                                  className="min-h-[32px] py-1 px-3 rounded-[6px] bg-[#D6E4F7] text-[#1F4687] border border-[#A9BDD8] text-[12px] font-semibold hover:bg-[#C5D3E6] transition-colors flex items-center space-x-1 shadow-xs cursor-pointer"
                                 >
-                                  <FileText className="w-3.5 h-3.5 text-[#1F4687]" />
+                                  <FileText className="w-3.5 h-3.5 text-[#1F4687] shrink-0" aria-hidden="true" />
                                   <span>Prontuário</span>
                                 </button>
                               )}
@@ -1206,27 +1313,27 @@ export const Agenda: React.FC<AgendaProps> = ({
                     {bloqueiosDoDia.map((bloqueio) => (
                       <div
                         key={bloqueio.id}
-                        className="rounded-[10px] p-3.5 border-[1.5px] border-l-[5px] border-[#FDBA74] border-l-[#EA580C] bg-[#FFF4E6] min-h-[72px] flex items-center justify-between shadow-xs"
+                        className="a11y-status-bloqueio rounded-[10px] p-3.5 border-[1.5px] border-l-[5px] border-[#FDBA74] border-l-[#EA580C] bg-[#FFF4E6] min-h-[72px] flex flex-wrap items-center justify-between gap-2 shadow-xs"
                       >
                         <div className="flex items-center space-x-3">
-                          <div className="w-8 h-8 rounded-full bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center shrink-0 border border-[#FCA5A5]">
-                            <Lock className="w-4 h-4 text-[#DC2626]" />
+                          <div className="a11y-bloqueio-icon w-8 h-8 rounded-full bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center shrink-0 border border-[#FCA5A5]" aria-hidden="true">
+                            <Lock className="w-4 h-4" />
                           </div>
                           <div>
-                            <div className="flex items-center space-x-2">
-                              <span className="text-[14px] font-semibold text-[#9A3412]">
+                            <div className="flex items-center space-x-2 flex-wrap">
+                              <span className="a11y-bloqueio-text text-[14px] font-semibold text-[#9A3412]">
                                 {formatTimeHHMM(bloqueio.data_hora_inicio)} –{' '}
                                 {formatTimeHHMM(bloqueio.data_hora_fim)}
                               </span>
-                              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-[#FFEDD5] text-[#C2410C] border border-[#FDBA74]">
+                              <span className="a11y-bloqueio-pill px-2 py-0.5 rounded text-[11px] font-bold bg-[#FFEDD5] text-[#C2410C] border border-[#FDBA74]">
                                 Bloqueado
                               </span>
                             </div>
-                            <p className="text-[13px] font-medium text-[#7C2D12] mt-0.5">
+                            <p className="a11y-bloqueio-text text-[13px] font-medium text-[#7C2D12] mt-0.5">
                               {bloqueio.motivo || 'Horário Bloqueado'}
                             </p>
                             {bloqueio.doutora_nome && (
-                              <p className="text-[11px] text-[#9A3412]/80">
+                              <p className="a11y-bloqueio-subtext text-[11px] text-[#9A3412]/80">
                                 Profissional: {bloqueio.doutora_nome}
                               </p>
                             )}
@@ -1236,9 +1343,10 @@ export const Agenda: React.FC<AgendaProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteBloqueio(bloqueio.id)}
-                          className="h-8 px-3 rounded-[6px] border border-[#FCA5A5] bg-white text-[#DC2626] text-[12px] font-medium hover:bg-[#FEE2E2] transition-colors flex items-center space-x-1 shadow-2xs"
+                          aria-label={`Desbloquear horário das ${formatTimeHHMM(bloqueio.data_hora_inicio)} às ${formatTimeHHMM(bloqueio.data_hora_fim)}`}
+                          className="a11y-bloqueio-btn min-h-[32px] py-1 px-3 rounded-[6px] border border-[#FCA5A5] bg-white text-[#DC2626] text-[12px] font-medium hover:bg-[#FEE2E2] transition-colors flex items-center space-x-1 shadow-2xs cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5 text-[#DC2626]" />
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>Desbloquear</span>
                         </button>
                       </div>
@@ -1249,12 +1357,12 @@ export const Agenda: React.FC<AgendaProps> = ({
             </div>
 
             {/* 12. Painel Pacientes do Dia (aprox. 34% da largura) — Aba Ultra Compacta */}
-            <div className="lg:col-span-4 flex flex-col space-y-3">
+            <div className={`${isStackedScale ? '' : 'lg:col-span-4'} flex flex-col space-y-3`}>
               <div className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[12px] overflow-hidden flex flex-col shadow-xs">
                 {/* 12.1. Cabeçalho do Painel Pacientes do Dia — Aba Slim Compacta */}
-                <div className="h-9 min-h-[36px] bg-[#DDE8F6] px-3 py-1 border-b border-[#C5D3E6] flex items-center justify-between">
+                <div className="min-h-[36px] bg-[#DDE8F6] px-3 py-1.5 border-b border-[#C5D3E6] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center space-x-1.5">
-                    <div className="w-5 h-5 rounded-full bg-[#D6E4F7] text-[#1F4687] flex items-center justify-center shrink-0 border border-[#A9BDD8]">
+                    <div className="w-5 h-5 rounded-full bg-[#D6E4F7] text-[#1F4687] flex items-center justify-center shrink-0 border border-[#A9BDD8]" aria-hidden="true">
                       <User className="w-3 h-3" />
                     </div>
                     <h2 className="text-[13px] font-semibold text-[#1B2A41]">
@@ -1280,13 +1388,13 @@ export const Agenda: React.FC<AgendaProps> = ({
                       return (
                         <div
                           key={s.id}
-                          className={`bg-[#F7F9FC] border-[1.5px] border-l-[5px] ${pacienteStatusStyle.border} ${pacienteStatusStyle.borderLeft} rounded-[8px] p-2.5 min-h-[82px] flex flex-col justify-between space-y-1.5 shadow-xs`}
+                          className={`${pacienteStatusStyle.a11yClass} bg-[#F7F9FC] border-[1.5px] border-l-[5px] ${pacienteStatusStyle.border} ${pacienteStatusStyle.borderLeft} rounded-[8px] p-2.5 min-h-[82px] flex flex-col justify-between space-y-1.5 shadow-xs`}
                         >
                           {/* Linha 1: Nome Completo à esquerda | Etiqueta de status à direita */}
-                          <div className="flex items-start justify-between gap-1.5">
+                          <div className="flex flex-wrap items-start justify-between gap-1.5">
                             <p
                               className={`text-[15px] font-semibold text-[#1B2A41] leading-snug break-words ${
-                                isCancelada ? 'line-through text-[#7F1D1D]' : ''
+                                isCancelada ? 'text-[#7F1D1D]' : ''
                               }`}
                             >
                               {s.paciente_nome || 'Paciente'}
@@ -1307,28 +1415,29 @@ export const Agenda: React.FC<AgendaProps> = ({
 
                           {/* Linha 2: Relógio, Horário e Tipo */}
                           <div className="flex items-center space-x-1.5 text-[12px] text-[#465A78]">
-                            <Clock className="w-3.5 h-3.5 text-[#465A78] shrink-0" />
+                            <Clock className="w-3.5 h-3.5 text-[#465A78] shrink-0" aria-hidden="true" />
                             <span>
                               {formatTimeHHMM(s.data_hora_inicio)} –{' '}
                               {formatTimeHHMM(s.data_hora_fim)}
                             </span>
-                            <span>•</span>
+                            <span aria-hidden="true">•</span>
                             <span className="font-medium text-[#1B2A41]">
                               {s.tipo_sessao || 'Interventiva'}
                             </span>
                           </div>
 
                           {/* Linha 3: Divisória Horizontal + Ações */}
-                          <div className="border-t border-[#D3DEEE] pt-2 flex items-center justify-between gap-1.5">
+                          <div className="border-t border-[#D3DEEE] pt-2 flex flex-wrap items-center justify-between gap-1.5">
                             {/* Linha 4: Rótulo "Status:" + Select sincronizado */}
                             <div className="flex items-center space-x-1">
-                              <span className="text-[12px] text-[#465A78] font-medium">Status:</span>
+                              <label htmlFor={`pac-dia-status-${s.id}`} className="text-[12px] text-[#465A78] font-medium">Status:</label>
                               <select
+                                id={`pac-dia-status-${s.id}`}
                                 value={s.status}
                                 onChange={(e) =>
                                   handleStatusChange(s.id, e.target.value as StatusSessao)
                                 }
-                                className={`h-7 px-1.5 text-[12px] font-bold rounded-[5px] border-[1.5px] ${pacienteStatusStyle.border} ${pacienteStatusStyle.text} bg-white cursor-pointer focus:outline-none`}
+                                className={`${pacienteStatusStyle.a11yClass} min-h-[28px] py-0.5 px-1.5 text-[12px] font-bold rounded-[5px] border-[1.5px] ${pacienteStatusStyle.border} ${pacienteStatusStyle.text} bg-white cursor-pointer`}
                               >
                                 <option value="Agendada" className="text-[#1E3A8A] font-semibold bg-white">Agendada</option>
                                 <option value="Realizada" className="text-[#064E3B] font-semibold bg-white">Realizada</option>
@@ -1342,9 +1451,10 @@ export const Agenda: React.FC<AgendaProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onOpenProntuario(s.paciente_id, s.id)}
-                                className="h-7 px-2.5 rounded-[5px] bg-[#D6E4F7] text-[#1F4687] border border-[#A9BDD8] text-[12px] font-semibold hover:bg-[#C5D3E6] flex items-center space-x-1 shadow-2xs transition-colors"
+                                aria-label={`Abrir prontuário de ${s.paciente_nome || 'paciente'}`}
+                                className="min-h-[28px] py-1 px-2.5 rounded-[5px] bg-[#D6E4F7] text-[#1F4687] border border-[#A9BDD8] text-[12px] font-semibold hover:bg-[#C5D3E6] flex items-center space-x-1 shadow-2xs transition-colors cursor-pointer"
                               >
-                                <FileText className="w-3 h-3" />
+                                <FileText className="w-3 h-3 shrink-0" aria-hidden="true" />
                                 <span>Prontuário</span>
                               </button>
                             )}
@@ -1360,20 +1470,21 @@ export const Agenda: React.FC<AgendaProps> = ({
               {alertasDoDia.length > 0 && (
                 <div className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[18px] p-5 space-y-3 shadow-xs">
                   <h3 className="text-[16px] font-semibold text-[#1B2A41] flex items-center space-x-2">
-                    <AlertCircle className="w-4 h-4 text-[#1F4687]" />
+                    <AlertCircle className="w-4 h-4 text-[#1F4687]" aria-hidden="true" />
                     <span>Alertas da Agenda</span>
                   </h3>
                   <div className="space-y-2">
                     {alertasDoDia.map((alerta, idx) => (
                       <div
                         key={idx}
+                        role="status"
                         className={`p-3 rounded-[8px] border text-[13px] flex items-start space-x-2 ${
                           alerta.tipo === 'warning'
-                            ? 'bg-[#F6E6C8] border-[#DDBE82] text-[#7A4F0B]'
-                            : 'bg-[#D6E4F7] border-[#A9BDD8] text-[#1F4687]'
+                            ? 'a11y-alert-warning bg-[#F6E6C8] border-[#DDBE82] text-[#7A4F0B]'
+                            : 'a11y-alert-info bg-[#D6E4F7] border-[#A9BDD8] text-[#1F4687]'
                         }`}
                       >
-                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                         <span>{alerta.mensagem}</span>
                       </div>
                     ))}
@@ -1393,55 +1504,52 @@ export const Agenda: React.FC<AgendaProps> = ({
           title="Agendar Sessão Clínica"
         >
           <form onSubmit={handleSubmitNovaSessao} className="space-y-4">
+            <p className="text-[12px] text-[#465A78]">
+              Campos marcados com <span className="font-bold text-[#7A2E2E]">*</span> são obrigatórios.
+            </p>
+
             {/* Paciente */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                Paciente <span className="text-[#7A2E2E]">*</span>
-              </label>
-              <Select
-                value={formSessaoPacienteId}
-                onChange={(e) => setFormSessaoPacienteId(e.target.value)}
-                required
-              >
-                <option value="">Selecione um paciente ativo…</option>
-                {pacientes.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nome_completo}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <Select
+              label="Paciente"
+              value={formSessaoPacienteId}
+              onChange={(e) => setFormSessaoPacienteId(e.target.value)}
+              required
+            >
+              <option value="">Selecione um paciente ativo…</option>
+              {pacientes.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome_completo}
+                </option>
+              ))}
+            </Select>
 
             {/* Profissional Responsável */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                Profissional Responsável (Doutora) <span className="text-[#7A2E2E]">*</span>
-              </label>
-              <Select
-                value={formSessaoDoutoraId}
-                onChange={(e) => setFormSessaoDoutoraId(e.target.value)}
-                required
-                disabled={isDoutora}
-              >
-                <option value="">Selecione a profissional…</option>
-                {doutoras.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.nome}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <Select
+              label="Profissional Responsável (Doutora)"
+              value={formSessaoDoutoraId}
+              onChange={(e) => setFormSessaoDoutoraId(e.target.value)}
+              required
+              disabled={isDoutora}
+            >
+              <option value="">Selecione a profissional…</option>
+              {doutoras.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
+            </Select>
 
             {/* Tipo de Sessão: Avaliativa ou Interventiva */}
             <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                Tipo de Sessão <span className="text-[#7A2E2E]">*</span>
-              </label>
-              <div className="grid grid-cols-2 gap-3">
+              <span id="agendar-tipo-label" className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                Tipo de Sessão <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
+              </span>
+              <div role="group" aria-labelledby="agendar-tipo-label" className={`grid ${isSingleColForm ? 'grid-cols-1' : 'grid-cols-2'} gap-3`}>
                 <button
                   type="button"
+                  aria-pressed={formSessaoTipo === 'Interventiva'}
                   onClick={() => setFormSessaoTipo('Interventiva')}
-                  className={`h-10 rounded-[8px] border text-[14px] font-medium transition-colors ${
+                  className={`min-h-[40px] py-1.5 rounded-[8px] border text-[14px] font-medium transition-colors cursor-pointer ${
                     formSessaoTipo === 'Interventiva'
                       ? 'border-[#2B5FAE] bg-[#D6E4F7] text-[#1F4687] font-semibold'
                       : 'border-[#A9BDD8] bg-[#F1F5FB] text-[#465A78]'
@@ -1451,8 +1559,9 @@ export const Agenda: React.FC<AgendaProps> = ({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={formSessaoTipo === 'Avaliativa'}
                   onClick={() => setFormSessaoTipo('Avaliativa')}
-                  className={`h-10 rounded-[8px] border text-[14px] font-medium transition-colors ${
+                  className={`min-h-[40px] py-1.5 rounded-[8px] border text-[14px] font-medium transition-colors cursor-pointer ${
                     formSessaoTipo === 'Avaliativa'
                       ? 'border-[#2B5FAE] bg-[#D6E4F7] text-[#1F4687] font-semibold'
                       : 'border-[#A9BDD8] bg-[#F1F5FB] text-[#465A78]'
@@ -1464,43 +1573,31 @@ export const Agenda: React.FC<AgendaProps> = ({
             </div>
 
             {/* Data da Sessão */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                Data do Atendimento <span className="text-[#7A2E2E]">*</span>
-              </label>
+            <Input
+              label="Data do Atendimento"
+              type="date"
+              value={formSessaoData}
+              onChange={(e) => setFormSessaoData(e.target.value)}
+              required
+            />
+
+            {/* Horários Início e Término (Modal Sessão) */}
+            <div className={`grid ${isSingleColForm ? 'grid-cols-1' : 'grid-cols-2'} gap-3`}>
               <Input
-                type="date"
-                value={formSessaoData}
-                onChange={(e) => setFormSessaoData(e.target.value)}
+                label="Horário de Início"
+                type="time"
+                value={formSessaoHoraInicio}
+                onChange={(e) => setFormSessaoHoraInicio(e.target.value)}
                 required
               />
-            </div>
 
-            {/* Horários Início e Término */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                  Horário de Início <span className="text-[#7A2E2E]">*</span>
-                </label>
-                <Input
-                  type="time"
-                  value={formSessaoHoraInicio}
-                  onChange={(e) => setFormSessaoHoraInicio(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                  Horário de Término <span className="text-[#7A2E2E]">*</span>
-                </label>
-                <Input
-                  type="time"
-                  value={formSessaoHoraFim}
-                  onChange={(e) => setFormSessaoHoraFim(e.target.value)}
-                  required
-                />
-              </div>
+              <Input
+                label="Horário de Término"
+                type="time"
+                value={formSessaoHoraFim}
+                onChange={(e) => setFormSessaoHoraFim(e.target.value)}
+                required
+              />
             </div>
 
             {/* Botões do Rodapé */}
@@ -1527,76 +1624,58 @@ export const Agenda: React.FC<AgendaProps> = ({
           title="Bloquear Horário na Agenda"
         >
           <form onSubmit={handleSubmitNovoBloqueio} className="space-y-4">
-            <div className="flex items-center space-x-2.5 p-3 rounded-[8px] bg-[#FFF4E6] border border-[#FDBA74] text-[#9A3412] text-[13px]">
-              <Lock className="w-4 h-4 text-[#DC2626] shrink-0" />
-              <span>Defina um intervalo que ficará indisponível na agenda da profissional.</span>
+            <div className="a11y-status-bloqueio flex items-center space-x-2.5 p-3 rounded-[8px] bg-[#FFF4E6] border border-[#FDBA74] text-[#9A3412] text-[13px]">
+              <Lock className="a11y-bloqueio-text w-4 h-4 text-[#DC2626] shrink-0" aria-hidden="true" />
+              <span className="a11y-bloqueio-text">Defina um intervalo que ficará indisponível na agenda da profissional.</span>
             </div>
             {/* Profissional Responsável */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                Profissional (Doutora) <span className="text-[#7A2E2E]">*</span>
-              </label>
-              <Select
-                value={formBloqueioDoutoraId}
-                onChange={(e) => setFormBloqueioDoutoraId(e.target.value)}
-                required
-                disabled={isDoutora}
-              >
-                <option value="">Selecione a profissional…</option>
-                {doutoras.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.nome}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <Select
+              label="Profissional (Doutora)"
+              value={formBloqueioDoutoraId}
+              onChange={(e) => setFormBloqueioDoutoraId(e.target.value)}
+              required
+              disabled={isDoutora}
+            >
+              <option value="">Selecione a profissional…</option>
+              {doutoras.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
+            </Select>
 
             {/* Data do Bloqueio */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                Data do Bloqueio <span className="text-[#7A2E2E]">*</span>
-              </label>
+            <Input
+              label="Data do Bloqueio"
+              type="date"
+              value={formBloqueioData}
+              onChange={(e) => setFormBloqueioData(e.target.value)}
+              required
+            />
+
+            {/* Horários Início e Término */}
+            <div className={`grid ${isSingleColForm ? 'grid-cols-1' : 'grid-cols-2'} gap-3`}>
               <Input
-                type="date"
-                value={formBloqueioData}
-                onChange={(e) => setFormBloqueioData(e.target.value)}
+                label="Horário de Início"
+                type="time"
+                value={formBloqueioHoraInicio}
+                onChange={(e) => setFormBloqueioHoraInicio(e.target.value)}
+                required
+              />
+
+              <Input
+                label="Horário de Término"
+                type="time"
+                value={formBloqueioHoraFim}
+                onChange={(e) => setFormBloqueioHoraFim(e.target.value)}
                 required
               />
             </div>
 
-            {/* Horários Início e Término */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                  Horário de Início <span className="text-[#7A2E2E]">*</span>
-                </label>
-                <Input
-                  type="time"
-                  value={formBloqueioHoraInicio}
-                  onChange={(e) => setFormBloqueioHoraInicio(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                  Horário de Término <span className="text-[#7A2E2E]">*</span>
-                </label>
-                <Input
-                  type="time"
-                  value={formBloqueioHoraFim}
-                  onChange={(e) => setFormBloqueioHoraFim(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
             {/* Motivo do Bloqueio */}
             <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                Motivo / Justificativa
-              </label>
               <Input
+                label="Motivo / Justificativa"
                 type="text"
                 placeholder="Ex: Almoço / Intervalo, Reunião de Equipe, Capacitação"
                 value={formBloqueioMotivo}
@@ -1613,7 +1692,7 @@ export const Agenda: React.FC<AgendaProps> = ({
                     key={sugestao}
                     type="button"
                     onClick={() => setFormBloqueioMotivo(sugestao)}
-                    className="px-2 py-0.5 rounded text-[11px] bg-[#EEF3FA] text-[#1F4687] border border-[#C5D3E6] hover:bg-[#D6E4F7]"
+                    className="px-2 py-0.5 rounded text-[11px] bg-[#EEF3FA] text-[#1F4687] border border-[#C5D3E6] hover:bg-[#D6E4F7] cursor-pointer"
                   >
                     {sugestao}
                   </button>
@@ -1663,43 +1742,31 @@ export const Agenda: React.FC<AgendaProps> = ({
             )}
 
             {/* Nova Data */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                Nova Data <span className="text-[#7A2E2E]">*</span>
-              </label>
-              <Input
-                type="date"
-                value={formRemarcarData}
-                onChange={(e) => setFormRemarcarData(e.target.value)}
-                required
-              />
-            </div>
+            <Input
+              label="Nova Data"
+              type="date"
+              value={formRemarcarData}
+              onChange={(e) => setFormRemarcarData(e.target.value)}
+              required
+            />
 
             {/* Novos Horários Início e Término */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                  Novo Início <span className="text-[#7A2E2E]">*</span>
-                </label>
-                <Input
-                  type="time"
-                  value={formRemarcarHoraInicio}
-                  onChange={(e) => setFormRemarcarHoraInicio(e.target.value)}
-                  required
-                />
-              </div>
+            <div className={`grid ${isSingleColForm ? 'grid-cols-1' : 'grid-cols-2'} gap-3`}>
+              <Input
+                label="Novo Início"
+                type="time"
+                value={formRemarcarHoraInicio}
+                onChange={(e) => setFormRemarcarHoraInicio(e.target.value)}
+                required
+              />
 
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                  Novo Término <span className="text-[#7A2E2E]">*</span>
-                </label>
-                <Input
-                  type="time"
-                  value={formRemarcarHoraFim}
-                  onChange={(e) => setFormRemarcarHoraFim(e.target.value)}
-                  required
-                />
-              </div>
+              <Input
+                label="Novo Término"
+                type="time"
+                value={formRemarcarHoraFim}
+                onChange={(e) => setFormRemarcarHoraFim(e.target.value)}
+                required
+              />
             </div>
 
             {/* Botões do Rodapé */}

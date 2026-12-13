@@ -6,6 +6,7 @@ import {
   Trash2,
   ArrowRight,
   AlertCircle,
+  X,
 } from 'lucide-react';
 import type {
   PacienteDetail,
@@ -22,6 +23,8 @@ import {
 import { Panel } from '../../components/ui/Panel';
 import { Button, ButtonGroup } from '../../components/ui/Button';
 import { CityCombobox } from '../../components/ui/CityCombobox';
+import { useAccessibility } from '../../hooks/useAccessibility';
+import { useIsCompactViewport } from '../../hooks/useIsCompactViewport';
 import { maskCPF, maskCNS, maskCEP, maskPhone } from '../../utils/masks';
 
 export const ESTADOS_BRASIL = [
@@ -96,6 +99,10 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   ]);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const { preferences } = useAccessibility();
+  const isCompactViewport = useIsCompactViewport(1023);
+  const isStackedScale = preferences.fontScale >= 150 || isCompactViewport;
+  const isSingleColForm = preferences.fontScale >= 200 || isCompactViewport;
   const [isFetching, setIsFetching] = useState<boolean>(Boolean(patientId));
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -168,7 +175,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   const handleRemoveResponsavel = (index: number) => {
     if (readOnly) return;
     if (responsaveis.length <= 1) {
-      alert('É obrigatório manter ao menos um responsável legal.');
+      setFormError('É obrigatório manter ao menos um responsável legal.');
       return;
     }
     setResponsaveis(responsaveis.filter((_, i) => i !== index));
@@ -287,8 +294,15 @@ export const PatientForm: React.FC<PatientFormProps> = ({
 
   if (isFetching) {
     return (
-      <div className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] p-12 text-center text-[#465A78]">
-        <div className="w-8 h-8 border-3 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+      <div
+        role="status"
+        aria-live="polite"
+        className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] p-12 text-center text-[#465A78]"
+      >
+        <div
+          className="w-8 h-8 border-3 border-[#2B5FAE] border-t-transparent rounded-full animate-spin mx-auto mb-3"
+          aria-hidden="true"
+        ></div>
         <p className="text-[15px] font-medium">Carregando dados cadastrais…</p>
       </div>
     );
@@ -298,11 +312,14 @@ export const PatientForm: React.FC<PatientFormProps> = ({
     <div className="space-y-6">
       {/* 1. Stepper Visual no Topo ("1 Cadastro → 2 Agendar primeira sessão") */}
       {!patientId && (
-        <div className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] px-6 py-4 flex items-center justify-between shadow-sm">
-          <div className="flex items-center space-x-6">
+        <nav
+          aria-label="Etapas do cadastro"
+          className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] px-6 py-4 flex flex-wrap items-center justify-between gap-3 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
             {/* Passo 1 - Atual */}
-            <div className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-full bg-[#2B5FAE] text-white flex items-center justify-center font-bold text-[14px]">
+            <div className="flex items-center space-x-2.5" aria-current="step">
+              <div className="w-8 h-8 rounded-full bg-[#2B5FAE] text-white flex items-center justify-center font-bold text-[14px] shrink-0">
                 1
               </div>
               <div className="text-[14px] font-semibold text-[#1F4687]">
@@ -310,11 +327,11 @@ export const PatientForm: React.FC<PatientFormProps> = ({
               </div>
             </div>
 
-            <ArrowRight className="w-4 h-4 text-[#A9BDD8]" />
+            <ArrowRight className="w-4 h-4 text-[#465A78] shrink-0" aria-hidden="true" />
 
             {/* Passo 2 - Próximo */}
-            <div className="flex items-center space-x-2.5 opacity-60">
-              <div className="w-8 h-8 rounded-full bg-[#D6E4F7] text-[#1F4687] flex items-center justify-center font-semibold text-[14px] border border-[#A9BDD8]">
+            <div className="flex items-center space-x-2.5 opacity-75">
+              <div className="w-8 h-8 rounded-full bg-[#D6E4F7] text-[#1F4687] flex items-center justify-center font-semibold text-[14px] border border-[#A9BDD8] shrink-0">
                 2
               </div>
               <div className="text-[14px] font-medium text-[#465A78]">
@@ -326,60 +343,90 @@ export const PatientForm: React.FC<PatientFormProps> = ({
           <div className="text-[12px] font-medium text-[#465A78] bg-[#EEF3FA] px-3 py-1 rounded-md border border-[#C5D3E6]">
             Passo 1 de 2
           </div>
-        </div>
+        </nav>
       )}
 
       {/* Erro Geral do Formulário */}
       {formError && (
-        <div className="bg-[#EBDCDC] border border-[#CDA5A5] rounded-[10px] p-4 text-[#7A2E2E] text-[14px] flex items-center shadow-sm">
-          <AlertCircle className="w-4 h-4 mr-2.5 shrink-0" />
-          <span>{formError}</span>
+        <div
+          role="alert"
+          aria-live="assertive"
+          aria-atomic="true"
+          className="a11y-alert-error bg-[#EBDCDC] border border-[#CDA5A5] rounded-[10px] p-4 text-[#7A2E2E] text-[14px] flex items-center justify-between gap-3 shadow-sm"
+        >
+          <div className="flex items-center min-w-0">
+            <AlertCircle className="w-4 h-4 mr-2.5 shrink-0" aria-hidden="true" />
+            <span>{formError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFormError(null)}
+            aria-label="Fechar mensagem de erro"
+            className="text-[#7A2E2E] hover:opacity-75 p-1 rounded shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
       )}
 
+      {!readOnly && (
+        <p className="text-[12px] text-[#465A78]">
+          Campos marcados com <span className="font-bold text-[#7A2E2E]">*</span> são obrigatórios.
+        </p>
+      )}
+
       {/* Grid: Área de Trabalho (Esquerda) e Painel de Contexto Lateral (Direita - 300px) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 items-start">
+      <div className={`grid grid-cols-1 ${isStackedScale ? '' : 'xl:grid-cols-[1fr_320px]'} gap-6 items-start`}>
         {/* Coluna Principal: Painéis de Formulário */}
         <div className="space-y-6">
           {/* Painel 1: Dados Pessoais do Paciente */}
           <Panel title="Dados Pessoais do Paciente">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="md:col-span-2">
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
-                  Nome Completo <span className="text-[#7A2E2E]">*</span>
+            <div className={`grid grid-cols-1 ${isSingleColForm ? '' : 'md:grid-cols-2'} gap-4`}>
+              <div className={isSingleColForm ? '' : 'md:col-span-2'}>
+                <label htmlFor="pf-nome-completo" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                  Nome Completo <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                 </label>
                 <input
+                  id="pf-nome-completo"
                   type="text"
+                  required
+                  aria-required="true"
                   disabled={readOnly}
                   placeholder="Ex: Bernardo Pereira da Silva"
                   value={nomeCompleto}
                   onChange={(e) => setNomeCompleto(e.target.value)}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 />
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
-                  Data de Nascimento <span className="text-[#7A2E2E]">*</span>
+                <label htmlFor="pf-data-nascimento" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                  Data de Nascimento <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                 </label>
                 <input
+                  id="pf-data-nascimento"
                   type="date"
+                  required
+                  aria-required="true"
                   disabled={readOnly}
                   value={dataNascimento}
                   onChange={(e) => setDataNascimento(e.target.value)}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 />
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
-                  Sexo <span className="text-[#7A2E2E]">*</span>
+                <label htmlFor="pf-sexo" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                  Sexo <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                 </label>
                 <select
+                  id="pf-sexo"
+                  required
+                  aria-required="true"
                   disabled={readOnly}
                   value={sexo}
                   onChange={(e) => setSexo(e.target.value)}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 >
                   <option value="Masculino">Masculino</option>
                   <option value="Feminino">Feminino</option>
@@ -388,112 +435,129 @@ export const PatientForm: React.FC<PatientFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                <label htmlFor="pf-cpf" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
                   CPF do Paciente <span className="text-[#465A78] text-[12px] font-normal">(Opcional)</span>
                 </label>
                 <input
+                  id="pf-cpf"
                   type="text"
                   disabled={readOnly}
                   placeholder="000.000.000-00"
                   maxLength={14}
                   value={cpfPaciente}
                   onChange={(e) => setCpfPaciente(maskCPF(e.target.value))}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 />
+                <p className="text-[12px] text-[#465A78] mt-1">Formato: 11 dígitos (000.000.000-00).</p>
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                <label htmlFor="pf-cns" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
                   CNS — Cartão Nacional de Saúde <span className="text-[#465A78] text-[12px] font-normal">(Opcional)</span>
                 </label>
                 <input
+                  id="pf-cns"
                   type="text"
                   disabled={readOnly}
                   placeholder="000 0000 0000 0000"
                   maxLength={18}
                   value={cnsPaciente}
                   onChange={(e) => setCnsPaciente(maskCNS(e.target.value))}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 />
+                <p className="text-[12px] text-[#465A78] mt-1">15 dígitos numéricos (ex: 000 0000 0000 0000).</p>
               </div>
             </div>
           </Panel>
 
           {/* Painel 2: Endereço do Paciente */}
           <Panel title="Endereço e Local de Residência">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className={`grid grid-cols-1 ${isSingleColForm ? '' : 'md:grid-cols-3'} gap-4`}>
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                <label htmlFor="pf-titulo-local" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
                   Identificação do Local
                 </label>
                 <input
+                  id="pf-titulo-local"
                   type="text"
                   disabled={readOnly}
                   placeholder="Ex: Residência, Casa dos Avós"
                   value={tituloLocal}
                   onChange={(e) => setTituloLocal(e.target.value)}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 />
+                <p className="text-[12px] text-[#465A78] mt-1">Ex.: Residência, Casa dos Avós.</p>
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
-                  CEP <span className="text-[#7A2E2E]">*</span>
+                <label htmlFor="pf-cep" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                  CEP <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                 </label>
                 <input
+                  id="pf-cep"
                   type="text"
+                  required
+                  aria-required="true"
                   disabled={readOnly}
                   placeholder="00000-000"
                   value={cep}
                   maxLength={9}
                   onChange={(e) => setCep(maskCEP(e.target.value))}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 />
+                <p className="text-[12px] text-[#465A78] mt-1">8 dígitos (00000-000).</p>
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
-                  Número <span className="text-[#7A2E2E]">*</span>
+                <label htmlFor="pf-numero" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                  Número <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                 </label>
                 <input
+                  id="pf-numero"
                   type="text"
+                  required
+                  aria-required="true"
                   disabled={readOnly}
                   placeholder="Ex: 120"
                   value={numero}
                   onChange={(e) => setNumero(e.target.value)}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 />
               </div>
 
-              <div className="md:col-span-2">
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
-                  Logradouro <span className="text-[#7A2E2E]">*</span>
+              <div className={isSingleColForm ? '' : 'md:col-span-2'}>
+                <label htmlFor="pf-logradouro" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                  Logradouro <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                 </label>
                 <input
+                  id="pf-logradouro"
                   type="text"
+                  required
+                  aria-required="true"
                   disabled={readOnly}
                   placeholder="Ex: Rua das Flores"
                   value={logradouro}
                   onChange={(e) => setLogradouro(e.target.value)}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 />
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                <label htmlFor="pf-bairro" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
                   Bairro
                 </label>
                 <input
+                  id="pf-bairro"
                   type="text"
                   disabled={readOnly}
                   placeholder="Ex: Jardim Paulista"
                   value={bairro}
                   onChange={(e) => setBairro(e.target.value)}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 />
               </div>
 
-              <div className="md:col-span-2">
+              <div className={isSingleColForm ? '' : 'md:col-span-2'}>
                 <CityCombobox
                   label="Cidade"
                   required
@@ -511,14 +575,17 @@ export const PatientForm: React.FC<PatientFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
-                  Estado (UF) <span className="text-[#7A2E2E]">*</span>
+                <label htmlFor="pf-estado" className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+                  Estado (UF) <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                 </label>
                 <select
+                  id="pf-estado"
+                  required
+                  aria-required="true"
                   disabled={readOnly}
                   value={estado}
                   onChange={(e) => setEstado(e.target.value)}
-                  className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                  className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                 >
                   <option value="">Selecione o estado...</option>
                   {ESTADOS_BRASIL.map((uf) => (
@@ -541,9 +608,9 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                   variant="outline"
                   size="sm"
                   onClick={handleAddResponsavel}
-                  className="text-[12px] h-[32px] px-2.5 bg-white text-[#1F4687]"
+                  className="text-[12px] min-h-[32px] py-1 px-2.5 bg-white text-[#1F4687]"
                 >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  <Plus className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                   Adicionar outro responsável
                 </Button>
               )
@@ -557,45 +624,52 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                 >
                   <div className="flex items-center justify-between border-b border-[#D3DEEE] pb-2">
                     <span className="text-[13px] font-semibold text-[#1F4687] flex items-center">
-                      <Users className="w-4 h-4 mr-1.5 text-[#2B5FAE]" />
+                      <Users className="w-4 h-4 mr-1.5 text-[#2B5FAE]" aria-hidden="true" />
                       {index === 0 ? 'Responsável Principal' : `Responsável Adicional #${index + 1}`}
                     </span>
                     {!readOnly && responsaveis.length > 1 && (
                       <button
                         type="button"
                         onClick={() => handleRemoveResponsavel(index)}
-                        className="text-[#7A2E2E] text-[12px] font-medium hover:underline flex items-center"
+                        aria-label={`Remover responsável adicional #${index + 1}`}
+                        className="text-[#7A2E2E] text-[12px] font-medium hover:underline flex items-center cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5 mr-1" />
+                        <Trash2 className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
                         Remover
                       </button>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className={`grid grid-cols-1 ${isSingleColForm ? '' : 'md:grid-cols-2'} gap-4`}>
                     <div>
-                      <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                        Nome Completo <span className="text-[#7A2E2E]">*</span>
+                      <label htmlFor={`resp-nome-${index}`} className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                        Nome Completo <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                       </label>
                       <input
+                        id={`resp-nome-${index}`}
                         type="text"
+                        required
+                        aria-required="true"
                         disabled={readOnly}
                         placeholder="Ex: Cláudia Regina da Silva"
                         value={resp.nome_completo}
                         onChange={(e) => handleResponsavelChange(index, 'nome_completo', e.target.value)}
-                        className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                        className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                        Parentesco <span className="text-[#7A2E2E]">*</span>
+                      <label htmlFor={`resp-parentesco-${index}`} className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                        Parentesco <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                       </label>
                       <select
+                        id={`resp-parentesco-${index}`}
+                        required
+                        aria-required="true"
                         disabled={readOnly}
                         value={resp.parentesco}
                         onChange={(e) => handleResponsavelChange(index, 'parentesco', e.target.value)}
-                        className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                        className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                       >
                         <option value="Mãe">Mãe</option>
                         <option value="Pai">Pai</option>
@@ -609,33 +683,41 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                        CPF <span className="text-[#7A2E2E]">*</span>
+                      <label htmlFor={`resp-cpf-${index}`} className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                        CPF <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                       </label>
                       <input
+                        id={`resp-cpf-${index}`}
                         type="text"
+                        required
+                        aria-required="true"
                         disabled={readOnly}
                         placeholder="000.000.000-00"
                         maxLength={14}
                         value={resp.cpf}
                         onChange={(e) => handleResponsavelChange(index, 'cpf', e.target.value)}
-                        className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                        className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                       />
+                      <p className="text-[12px] text-[#465A78] mt-1">11 dígitos (000.000.000-00).</p>
                     </div>
 
                     <div>
-                      <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
-                        Contato com DDD <span className="text-[#7A2E2E]">*</span>
+                      <label htmlFor={`resp-contato-${index}`} className="block text-[13px] font-semibold text-[#1B2A41] mb-1">
+                        Contato com DDD <span className="text-[#7A2E2E]" aria-hidden="true">*</span><span className="sr-only"> (obrigatório)</span>
                       </label>
                       <input
+                        id={`resp-contato-${index}`}
                         type="text"
+                        required
+                        aria-required="true"
                         disabled={readOnly}
                         placeholder="(11) 90000-0000"
                         maxLength={15}
                         value={resp.contato}
                         onChange={(e) => handleResponsavelChange(index, 'contato', e.target.value)}
-                        className="w-full h-[44px] px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] disabled:opacity-75 disabled:cursor-not-allowed"
+                        className="w-full min-h-[44px] py-2 px-3.5 bg-[#F1F5FB] border border-[#A9BDD8] rounded-lg text-[15px] text-[#1B2A41] disabled:opacity-75 disabled:cursor-not-allowed"
                       />
+                      <p className="text-[12px] text-[#465A78] mt-1">Inclua o DDD (ex: (11) 90000-0000).</p>
                     </div>
                   </div>
                 </div>
@@ -645,19 +727,20 @@ export const PatientForm: React.FC<PatientFormProps> = ({
 
           {/* Barra de Ações Agrupadas Coladas (Conforme Seção 5 / 6.3 do Guia Visual) */}
           <div className="bg-[#F7F9FC] border border-[#C5D3E6] rounded-[10px] p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
-            <Button variant="outline" onClick={onCancel} disabled={isLoading} className="h-[44px]">
+            <Button variant="outline" onClick={onCancel} disabled={isLoading} className={`${isSingleColForm ? 'w-full justify-center' : ''} min-h-[44px]`}>
               {readOnly ? 'Voltar para a lista' : 'Cancelar'}
             </Button>
 
             {!readOnly && (
-              <ButtonGroup>
+              <div className={isSingleColForm ? 'w-full' : ''}>
+              <ButtonGroup className={isSingleColForm ? 'w-full flex-col' : ''}>
                 {!patientId && (
                   <Button
                     variant="primary"
                     isLoading={isLoading}
                     loadingText="Salvando…"
                     onClick={() => handleSubmit(true)}
-                    className="h-[44px] px-5"
+                    className={`${isSingleColForm ? 'w-full justify-center' : ''} min-h-[44px] px-5`}
                     title="Salva o paciente e redireciona diretamente para o agendamento da primeira sessão"
                   >
                     Salvar e agendar primeira sessão
@@ -668,11 +751,12 @@ export const PatientForm: React.FC<PatientFormProps> = ({
                   isLoading={isLoading}
                   loadingText="Salvando…"
                   onClick={() => handleSubmit(false)}
-                  className="h-[44px] px-5"
+                  className={`${isSingleColForm ? 'w-full justify-center' : ''} min-h-[44px] px-5`}
                 >
                   {patientId ? 'Salvar alterações' : 'Salvar'}
                 </Button>
               </ButtonGroup>
+              </div>
             )}
           </div>
         </div>

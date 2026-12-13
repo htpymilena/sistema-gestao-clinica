@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useId } from 'react';
 import { Search, ChevronDown, Check, X } from 'lucide-react';
 
 export interface CityItem {
@@ -93,7 +93,13 @@ export const CityCombobox: React.FC<CityComboboxProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState(value || '');
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const baseId = useId();
+  const inputId = `${baseId}-input`;
+  const listboxId = `${baseId}-listbox`;
+  const errorId = `${baseId}-error`;
 
   // Sincroniza query com value externo
   useEffect(() => {
@@ -105,6 +111,7 @@ export const CityCombobox: React.FC<CityComboboxProps> = ({
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
+        setHighlightedIndex(-1);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -131,6 +138,7 @@ export const CityCombobox: React.FC<CityComboboxProps> = ({
     setQuery(val);
     onChange(val, item);
     setIsOpen(false);
+    setHighlightedIndex(-1);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -138,38 +146,90 @@ export const CityCombobox: React.FC<CityComboboxProps> = ({
     setQuery(text);
     onChange(text);
     setIsOpen(true);
+    setHighlightedIndex(-1);
   };
 
   const handleClear = () => {
     setQuery('');
     onChange('');
     setIsOpen(true);
+    setHighlightedIndex(-1);
+    inputRef.current?.focus();
   };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (disabled) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!isOpen) {
+        setIsOpen(true);
+        setHighlightedIndex(filteredCities.length > 0 ? 0 : -1);
+      } else if (filteredCities.length > 0) {
+        setHighlightedIndex((prev) => (prev + 1) % filteredCities.length);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (isOpen && filteredCities.length > 0) {
+        setHighlightedIndex((prev) => (prev <= 0 ? filteredCities.length - 1 : prev - 1));
+      }
+    } else if (e.key === 'Enter' && isOpen && highlightedIndex >= 0 && filteredCities[highlightedIndex]) {
+      e.preventDefault();
+      handleSelect(filteredCities[highlightedIndex]);
+    } else if (e.key === 'Escape' && isOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsOpen(false);
+      setHighlightedIndex(-1);
+    }
+  };
+
+  const activeDescendantId =
+    isOpen && highlightedIndex >= 0 && filteredCities[highlightedIndex]
+      ? `${listboxId}-opt-${highlightedIndex}`
+      : undefined;
 
   return (
     <div ref={containerRef} className={`relative w-full text-left ${className}`}>
       {label && (
-        <label className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
-          {label} {required && <span className="text-[#7A2E2E]">*</span>}
+        <label htmlFor={inputId} className="block text-[13px] font-semibold text-[#1B2A41] mb-1.5">
+          {label}{' '}
+          {required && (
+            <>
+              <span className="text-[#7A2E2E]" aria-hidden="true">*</span>
+              <span className="sr-only">(obrigatório)</span>
+            </>
+          )}
         </label>
       )}
 
       <div className="relative">
-        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#A9BDD8]">
-          <Search className="w-4 h-4" />
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#465A78]">
+          <Search className="w-4 h-4" aria-hidden="true" />
         </div>
 
         <input
+          ref={inputRef}
+          id={inputId}
           type="text"
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-controls={listboxId}
+          aria-autocomplete="list"
+          aria-activedescendant={activeDescendantId}
+          aria-required={required || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           disabled={disabled}
           placeholder={placeholder}
           value={query}
           onChange={handleInputChange}
+          onKeyDown={handleKeyDown}
           onFocus={() => {
             if (!disabled) setIsOpen(true);
           }}
-          className={`w-full h-[44px] pl-9 pr-16 bg-[#F1F5FB] border rounded-lg text-[15px] text-[#1B2A41] placeholder:text-[#8FA5C4] focus:outline-none focus:ring-2 focus:ring-[#2B5FAE] transition-all disabled:opacity-75 disabled:cursor-not-allowed ${
-            error ? 'border-[#7A2E2E]' : 'border-[#A9BDD8]'
+          className={`w-full min-h-[44px] py-2 pl-9 pr-16 bg-[#F1F5FB] border rounded-lg text-[15px] text-[#1B2A41] placeholder:text-[#465A78] transition-all disabled:opacity-75 disabled:cursor-not-allowed ${
+            error ? 'border-[#7A2E2E]' : 'border-[#6B84A6]'
           }`}
         />
 
@@ -178,59 +238,76 @@ export const CityCombobox: React.FC<CityComboboxProps> = ({
             <button
               type="button"
               onClick={handleClear}
-              className="p-1 text-[#8FA5C4] hover:text-[#1B2A41] rounded"
+              aria-label="Limpar cidade selecionada"
+              className="p-1 text-[#465A78] hover:text-[#1B2A41] rounded cursor-pointer"
               title="Limpar campo"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
           <button
             type="button"
             disabled={disabled}
-            onClick={() => !disabled && setIsOpen(!isOpen)}
-            className="p-1 text-[#8FA5C4] hover:text-[#1B2A41] rounded focus:outline-none"
-            tabIndex={-1}
+            onClick={() => !disabled && setIsOpen((prev) => !prev)}
+            aria-label={isOpen ? 'Fechar lista de cidades' : 'Abrir lista de cidades'}
+            className="p-1 text-[#465A78] hover:text-[#1B2A41] rounded cursor-pointer"
           >
-            <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
           </button>
         </div>
       </div>
 
-      {error && <span className="text-xs text-[#7A2E2E] mt-1 block">{error}</span>}
+      {error && (
+        <span id={errorId} role="alert" className="text-xs text-[#7A2E2E] font-medium mt-1 block">
+          {error}
+        </span>
+      )}
+      {!disabled && (
+        <p className="text-[12px] text-[#465A78] mt-1">
+          Digite para filtrar sugestões ou informe manualmente.
+        </p>
+      )}
 
       {/* Caixa de Sugestões / Dropdown ao pesquisar */}
       {isOpen && !disabled && (
         <div className="absolute z-[100] left-0 right-0 mt-1.5 bg-white border border-[#C5D3E6] rounded-xl shadow-xl max-h-60 overflow-y-auto animate-fadeIn">
-          <div className="p-2 border-b border-[#F1F5FB] bg-[#F7F9FC] text-[11px] font-semibold text-[#64748B] uppercase tracking-wider flex justify-between items-center">
+          <div className="p-2 border-b border-[#F1F5FB] bg-[#F7F9FC] text-[11px] font-semibold text-[#465A78] uppercase tracking-wider flex justify-between items-center">
             <span>Opções para escolher</span>
-            <span className="text-[10px] text-[#8FA5C4]">Digite para filtrar</span>
+            <span className="text-[10px] text-[#465A78]">Digite para filtrar</span>
           </div>
 
           {filteredCities.length === 0 ? (
-            <div className="p-3.5 text-center text-[13px] text-[#64748B]">
+            <div className="p-3.5 text-center text-[13px] text-[#465A78]">
               <p>Nenhuma cidade pré-cadastrada encontrada para "{query}".</p>
-              <p className="text-[11px] text-[#8FA5C4] mt-1">
+              <p className="text-[11px] text-[#465A78] mt-1">
                 Pode manter o texto digitado normalmente.
               </p>
             </div>
           ) : (
-            <ul className="py-1">
-              {filteredCities.map((item) => {
+            <ul id={listboxId} role="listbox" aria-label="Sugestões de cidades" className="py-1">
+              {filteredCities.map((item, idx) => {
                 const itemVal = mode === 'cidade_uf' ? item.label : item.cidade;
                 const isSelected = query.trim().toLowerCase() === itemVal.toLowerCase();
+                const isHighlighted = idx === highlightedIndex;
 
                 return (
                   <li
                     key={item.label}
+                    id={`${listboxId}-opt-${idx}`}
+                    role="option"
+                    aria-selected={isSelected}
                     onClick={() => handleSelect(item)}
                     className={`px-3.5 py-2 text-[14px] cursor-pointer flex items-center justify-between transition-colors ${
-                      isSelected
+                      isSelected || isHighlighted
                         ? 'bg-[#D6E4F7] text-[#1F4687] font-semibold'
                         : 'text-[#1B2A41] hover:bg-[#F1F5FB]'
                     }`}
                   >
                     <span>{mode === 'cidade_uf' ? item.label : `${item.cidade} (${item.uf})`}</span>
-                    {isSelected && <Check className="w-4 h-4 text-[#1F4687]" />}
+                    {isSelected && <Check className="w-4 h-4 text-[#1F4687]" aria-hidden="true" />}
                   </li>
                 );
               })}
